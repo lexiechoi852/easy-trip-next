@@ -1,0 +1,162 @@
+import { expect, test, type Page } from "@playwright/test";
+import fakeApi from "./fakeApi";
+
+const logIn = async (page: Page, password: string) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Email").fill("sam@example.test");
+  await page.getByLabel("Password").fill(password);
+  await page
+    .locator("form")
+    .getByRole("button", { name: "Login" })
+    .first()
+    .click();
+};
+
+const chooseDates = async (page: Page) => {
+  await page.getByPlaceholder("YYYY-MM-DD").click();
+  await page.getByRole("button", { name: "11", exact: true }).first().click();
+  await page.getByRole("button", { name: "13", exact: true }).first().click();
+};
+
+const dragToCalendar = async (
+  page: Page,
+  name: string,
+  date: string,
+  time: string,
+) => {
+  const source = page.locator("#external-events").getByTitle(name);
+  const row = page.locator(`td.fc-timegrid-slot-lane[data-time="${time}"]`);
+  await row.scrollIntoViewIfNeeded();
+  const from = (await source.boundingBox())!;
+  const column = (await page
+    .locator(`td.fc-timegrid-col[data-date="${date}"]`)
+    .boundingBox())!;
+  const slot = (await row.boundingBox())!;
+
+  await page.mouse.move(from.x + 20, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 60, from.y + 40, { steps: 5 });
+  await page.mouse.move(column.x + column.width / 2, slot.y + 3, { steps: 15 });
+  await page.mouse.up();
+};
+
+test("plans a trip from login to itinerary", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.clock.setFixedTime(new Date("2027-01-04T12:00:00-05:00"));
+  const api = await fakeApi(page);
+
+  await logIn(page, "correct-password");
+  await expect(page).toHaveURL("/trips");
+
+  await chooseDates(page);
+  await page.getByRole("button", { name: "Start planning" }).click();
+  await expect(page).toHaveURL("/attractions");
+  await expect.poll(() => api.trips).toHaveLength(1);
+  expect(api.trips[0]).toMatchObject({
+    city: "toronto",
+    startDate: "2027-01-11T05:00:00.000Z",
+    endDate: "2027-01-13T05:00:00.000Z",
+  });
+
+  const added = page.getByRole("button", {
+    name: "Remove Attraction",
+    exact: true,
+  });
+  await page.getByRole("button", { name: "Add Attraction" }).first().click();
+  await expect(added).toHaveCount(1);
+  await page.getByRole("button", { name: "Add Attraction" }).click();
+  await expect(added).toHaveCount(2);
+  await page.getByRole("link", { name: "Plan your trip NOW" }).click();
+
+  await expect(page).toHaveURL("/calendar");
+  await dragToCalendar(page, "Royal Ontario Museum", "2027-01-11", "10:00:00");
+  await expect(
+    page.locator("#external-events").getByTitle("Royal"),
+  ).toBeHidden();
+  await dragToCalendar(page, "CN Tower", "2027-01-11", "14:00:00");
+  await expect
+    .poll(() => api.scheduledItems().map(({ start, end }) => [start, end]))
+    .toEqual([
+      ["2027-01-11T15:00:00.000Z", "2027-01-11T17:00:00.000Z"],
+      ["2027-01-11T19:00:00.000Z", "2027-01-11T21:00:00.000Z"],
+    ]);
+  await expect(page.locator(".fc-timegrid-event")).toHaveCount(2);
+
+  await page.getByRole("link", { name: "Check out the itinerary" }).click();
+  await expect(page).toHaveURL("/itinerary");
+  await expect(page.getByRole("heading", { level: 5 })).toHaveText([
+    "Royal Ontario Museum",
+    "CN Tower",
+  ]);
+  await expect(page.getByText("Monday, January 11th, 2027")).toBeVisible();
+  await expect(page.getByText("12 mins")).toBeVisible();
+
+  expect(api.savedItems()).toHaveLength(0);
+  expect(errors).toEqual([]);
+});
+
+test("explains a wrong password", async ({ page }) => {
+  await fakeApi(page);
+  await logIn(page, "wrong-password");
+
+  await expect(
+    page.getByText("The provided credentials are incorrect."),
+  ).toBeVisible();
+  await expect(page).toHaveURL("/");
+});
+
+test("shows attraction details", async ({ page }) => {
+  await fakeApi(page);
+  await logIn(page, "correct-password");
+  await expect(page.getByPlaceholder("YYYY-MM-DD")).toBeVisible();
+  await page.getByRole("link", { name: "Attractions" }).click();
+
+  await page.getByRole("button", { name: "Read More" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("1 Test Street");
+  await expect(page.locator(":has(> [role=dialog])")).toHaveCSS(
+    "background-color",
+    /rgba\(.+, 0\.5\)/,
+  );
+});
+
+test("sends visitors who are not logged in to the login page", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  await page.goto("/calendar");
+  await expect(page).toHaveURL("/");
+});
+
+test("shows phones one notice that closes in one tap", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fakeApi(page);
+  await page.goto("/");
+
+  const notice = page.getByRole("dialog");
+  await expect(notice).toHaveCount(1);
+  await expect(notice).toContainText("free tier");
+  await expect(notice).toContainText("we recommend using the desktop version");
+  await notice.getByRole("button", { name: "Continue" }).click();
+  await expect(notice).toHaveCount(0);
+});
+
+test.describe("in Vancouver", () => {
+  test.use({ timezoneId: "America/Vancouver" });
+
+  test("saves the chosen days in Toronto time", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2027-01-04T12:00:00-08:00"));
+    const api = await fakeApi(page);
+    await logIn(page, "correct-password");
+    await chooseDates(page);
+    await page.getByRole("button", { name: "Start planning" }).click();
+
+    await expect.poll(() => api.trips).toHaveLength(1);
+    expect(api.trips[0]).toMatchObject({
+      startDate: "2027-01-11T05:00:00.000Z",
+      endDate: "2027-01-13T05:00:00.000Z",
+    });
+  });
+});

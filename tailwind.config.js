@@ -1,12 +1,12 @@
-/** @type {import('tailwindcss').Config} */
-/* eslint-disable global-require */
+const flowbite = require("flowbite-react/tailwind");
 
+/** @type {import('tailwindcss').Config} */
 module.exports = {
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
-    "node_modules/flowbite-react/**/*.{js,jsx,ts,tsx}",
+    flowbite.content(),
     "./node_modules/react-tailwindcss-datepicker/dist/index.esm.js",
   ],
   theme: {
@@ -18,5 +18,5 @@ module.exports = {
       },
     },
   },
-  plugins: [require("flowbite/plugin")],
+  plugins: [flowbite.plugin()],
 };

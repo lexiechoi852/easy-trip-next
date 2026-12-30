@@ -1,33 +1,37 @@
 "use client";
 
-import React, { useState } from "react";
-import Datepicker from "react-tailwindcss-datepicker";
+import React from "react";
+import { format, parseISO } from "date-fns";
+import Datepicker, { type DateValueType } from "react-tailwindcss-datepicker";
 import { useFormikContext } from "formik";
-
-interface DatePickerProp {
-  startDate: string | null;
-  endDate: string | null;
-}
 
 interface FormValues {
   city: string;
-  startDate: string | null;
-  endDate: string | null;
+  startDate: string;
+  endDate: string;
 }
 
-export default function DatePicker({ startDate, endDate }: DatePickerProp) {
-  const { values } = useFormikContext<FormValues>();
+const toDate = (day: string) => (day ? parseISO(day) : null);
+const toDay = (date?: Date | null) => (date ? format(date, "yyyy-MM-dd") : "");
 
-  const [date, setDate] = useState({
-    startDate,
-    endDate,
-  });
+export default function DatePicker() {
+  const { values, setValues } = useFormikContext<FormValues>();
 
-  const handleValueChange = (newDate: any) => {
-    setDate(newDate);
-    values.startDate = newDate.startDate;
-    values.endDate = newDate.endDate;
+  const handleValueChange = (range: DateValueType) => {
+    setValues({
+      ...values,
+      startDate: toDay(range?.startDate),
+      endDate: toDay(range?.endDate),
+    });
   };
 
-  return <Datepicker value={date} onChange={handleValueChange} />;
+  return (
+    <Datepicker
+      value={{
+        startDate: toDate(values.startDate),
+        endDate: toDate(values.endDate),
+      }}
+      onChange={handleValueChange}
+    />
+  );
 }
