@@ -13,7 +13,6 @@ export default function ScheduleItemContainer() {
       document.getElementById("external-events");
 
     if (draggableEl) {
-      // eslint-disable-next-line no-new
       new Draggable(draggableEl, {
         itemSelector: ".fc-event",
       });

@@ -65,10 +65,7 @@ export default function CreateTripForm() {
           </div>
           <div className="mb-6">
             <span>When will your trip be?</span>
-            <DatePicker
-              startDate={formik.values.startDate}
-              endDate={formik.values.endDate}
-            />
+            <DatePicker />
             {formik.errors.startDate || formik.errors.endDate ? (
               <span className="text-xs italic text-red-500">
                 {formik.errors.startDate}

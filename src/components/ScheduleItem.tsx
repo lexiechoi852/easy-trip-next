@@ -1,4 +1,3 @@
-/* eslint-disable tailwindcss/no-custom-classname */
 import React from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { removeScheduleItem } from "@/store/tripThunk";

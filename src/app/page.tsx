@@ -1,7 +1,6 @@
 import React from "react";
 import LoginSignUpSession from "@/components/LoginSignUpSession";
 import WarningModal from "@/components/WarningModal";
-import MobileModal from "@/components/MobileModal";
 
 export const metadata = {
   title: "Easy Trip",
@@ -23,7 +22,6 @@ export default function Home() {
         <LoginSignUpSession />
       </div>
       <WarningModal />
-      <MobileModal />
     </div>
   );
 }
