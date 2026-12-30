@@ -143,6 +143,22 @@ test("shows phones one notice that closes in one tap", async ({ page }) => {
   await expect(notice).toHaveCount(0);
 });
 
+test("loads attractions when the trips page is skipped", async ({ page }) => {
+  await fakeApi(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.route("**/trips?_rsc=*", () => {});
+  await page.getByLabel("Email").fill("sam@example.test");
+  await page.getByLabel("Password").fill("correct-password");
+  const loggedIn = page.waitForResponse("**/api/login");
+  await page.keyboard.press("Enter");
+  await loggedIn;
+  await page.getByRole("link", { name: "Attractions" }).click();
+
+  await expect(page).toHaveURL("/attractions");
+  await expect(page.getByRole("heading", { name: "CN Tower" })).toBeVisible();
+});
+
 test.describe("in Vancouver", () => {
   test.use({ timezoneId: "America/Vancouver" });
 
