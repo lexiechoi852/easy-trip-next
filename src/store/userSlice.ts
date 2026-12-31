@@ -63,18 +63,6 @@ export const userSlice = createSlice({
       })
       .addCase(logout.pending, (state) => {
         state.isLoading = true;
-      })
-      .addCase(logout.fulfilled, (state) => {
-        state.user = null;
-        state.isLoading = false;
-      })
-      .addCase(logout.rejected, (state, action) => {
-        state.isLoading = false;
-        state.isError = true;
-
-        if (action.payload) {
-          state.errorMessage = action.payload;
-        }
       });
   },
 });

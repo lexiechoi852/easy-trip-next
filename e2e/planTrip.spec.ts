@@ -137,7 +137,9 @@ test("shows phones one notice that closes in one tap", async ({ page }) => {
 
   const notice = page.getByRole("dialog");
   await expect(notice).toHaveCount(1);
-  await expect(notice).toContainText("free tier");
+  await expect(notice).toContainText(
+    "the first login can take a few extra seconds",
+  );
   await expect(notice).toContainText("we recommend using the desktop version");
   await notice.getByRole("button", { name: "Continue" }).click();
   await expect(notice).toHaveCount(0);
@@ -211,6 +213,49 @@ test("shows a placeholder when a photo cannot load at all", async ({
     page.locator("div[role=img][aria-label='CN Tower']"),
   ).toBeVisible();
   await expect(page.locator("img[alt='CN Tower']")).toHaveCount(0);
+});
+
+test("logs out and forgets the last person's trips", async ({ page }) => {
+  const api = await fakeApi(page);
+  await logIn(page, "correct-password");
+  await chooseDates(page);
+  await page.getByRole("button", { name: "Start planning" }).click();
+  await expect(page).toHaveURL("/attractions");
+
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("button", { name: "Log out" })).toHaveCount(0);
+  expect(api.logouts()).toBe(1);
+
+  api.trips.length = 0;
+  await logIn(page, "correct-password");
+  await expect(
+    page.getByText("You haven’t created anything yet"),
+  ).toBeVisible();
+});
+
+test("logs out on this device even when the API fails", async ({ page }) => {
+  await fakeApi(page);
+  await logIn(page, "correct-password");
+  await page.route("**/api/logout", (route) => route.abort());
+
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("button", { name: "Log out" })).toHaveCount(0);
+});
+
+test("names every page in the browser tab", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveTitle("Easy Trip");
+  await page.goto("/missing-page");
+  await expect(page).toHaveTitle(/Easy Trip/);
+});
+
+test("refuses to process images from unknown sites", async ({ request }) => {
+  const response = await request.get("/_next/image", {
+    params: { url: "https://example.com/photo.jpg", w: 256, q: 75 },
+  });
+  expect(response.status()).toBe(400);
 });
 
 test.describe("in Vancouver", () => {

@@ -64,12 +64,12 @@ export const logout = createAsyncThunk<
   try {
     const { accessToken } = thunkAPI.getState().user;
 
-    const res = await axios.post(`${API_BASE_URL}/logout`, {
+    const res = await axios.post(`${API_BASE_URL}/logout`, null, {
       headers: {
         Authorization: `Bearer ${accessToken}`,
       },
     });
-    return res.data.data;
+    return res.data;
   } catch (err) {
     if (err instanceof AxiosError) {
       const message =
