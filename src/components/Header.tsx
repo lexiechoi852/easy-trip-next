@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import HeaderLink from "./HeaderLink";
+import LogoutButton from "./LogoutButton";
 
 export default function Header() {
   return (
@@ -21,10 +22,11 @@ export default function Header() {
             </svg>
           </Link>
         </div>
-        <div className="ml-auto flex max-w-[250px] flex-1 justify-between">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-x-4 sm:gap-x-6">
           <HeaderLink name="Attractions" href="/attractions" />
           <HeaderLink name="Calendar" href="/calendar" />
           <HeaderLink name="Itinerary" href="/itinerary" />
+          <LogoutButton />
         </div>
       </nav>
     </header>

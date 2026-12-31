@@ -16,10 +16,8 @@ export default function WarningModal() {
       <Modal.Body>
         <div className="space-y-6">
           <p className="text-base leading-relaxed text-gray-500 dark:text-gray-400">
-            This website is hosted on Google Cloud Run&apos;s free tier. When
-            inactive for a while, your container may scale down to zero, causing
-            a brief delay on the first request while it starts up again. Thank
-            you for your patience 🙏
+            If nobody has used this site for a while, the first login can take a
+            few extra seconds while the server starts.
           </p>
           {isMobile && (
             <p className="text-base leading-relaxed text-gray-500 dark:text-gray-400">

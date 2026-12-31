@@ -73,6 +73,7 @@ export default async function fakeApi(page: Page) {
   const trips: Record<string, unknown>[] = [];
   let saved: Item[] = [];
   let scheduled: Item[] = [];
+  let logouts = 0;
   let nextId = 100;
 
   const savedResource = (item: Item) => {
@@ -110,6 +111,10 @@ export default async function fakeApi(page: Page) {
       return reply({ message: "Unauthenticated." }, 401);
     }
 
+    if (call === "POST /logout") {
+      logouts += 1;
+      return reply({ message: "Logged out successfully" });
+    }
     if (call === "GET /attractions") return reply({ data: attractions });
     if (call === `GET /trips/user/${user.id}`) return reply({ data: trips });
     if (call === "POST /trips") {
@@ -168,5 +173,10 @@ export default async function fakeApi(page: Page) {
     }),
   );
 
-  return { trips, scheduledItems: () => scheduled, savedItems: () => saved };
+  return {
+    trips,
+    logouts: () => logouts,
+    scheduledItems: () => scheduled,
+    savedItems: () => saved,
+  };
 }

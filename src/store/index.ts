@@ -1,14 +1,30 @@
-import { configureStore } from "@reduxjs/toolkit";
+import {
+  UnknownAction,
+  combineReducers,
+  configureStore,
+  isAnyOf,
+} from "@reduxjs/toolkit";
 import attractionReducer from "./attractionSlice";
 import tripReducer from "./tripSlice";
 import userReducer from "./userSlice";
+import { logout } from "./userThunk";
+
+const appReducer = combineReducers({
+  attraction: attractionReducer,
+  trip: tripReducer,
+  user: userReducer,
+});
+
+export type RootState = ReturnType<typeof appReducer>;
+
+const hasLoggedOut = isAnyOf(logout.fulfilled, logout.rejected);
+
+// Clears everything, so the next person on this device cannot see the last one's trips.
+const rootReducer = (state: RootState | undefined, action: UnknownAction) =>
+  appReducer(hasLoggedOut(action) ? undefined : state, action);
 
 export const store = configureStore({
-  reducer: {
-    attraction: attractionReducer,
-    trip: tripReducer,
-    user: userReducer,
-  },
+  reducer: rootReducer,
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
       serializableCheck: {
@@ -19,5 +35,4 @@ export const store = configureStore({
     }),
 });
 
-export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
