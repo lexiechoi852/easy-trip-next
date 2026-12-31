@@ -159,6 +159,60 @@ test("loads attractions when the trips page is skipped", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "CN Tower" })).toBeVisible();
 });
 
+test("loads photos from Wikimedia at a size it allows", async ({ page }) => {
+  await fakeApi(page);
+  await logIn(page, "correct-password");
+  await page.getByRole("link", { name: "Attractions" }).click();
+
+  const photo = page.getByRole("img", { name: "CN Tower" });
+  await expect(photo).toHaveJSProperty("naturalWidth", 1);
+  await expect(photo).toHaveJSProperty(
+    "currentSrc",
+    "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/2.jpg/330px-2.jpg",
+  );
+});
+
+test("credits Wikimedia photos on the cards", async ({ page }) => {
+  await fakeApi(page);
+  await logIn(page, "correct-password");
+  await page.getByRole("link", { name: "Attractions" }).click();
+
+  await expect(
+    page.getByRole("link", { name: "Photo credit for CN Tower" }),
+  ).toHaveAttribute("href", "https://commons.wikimedia.org/wiki/File:2.jpg");
+});
+
+test("uses the image server when Wikimedia refuses a photo", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  await page.route("https://upload.wikimedia.org/**", (route) =>
+    route.fulfill({ status: 429 }),
+  );
+  await logIn(page, "correct-password");
+  await page.getByRole("link", { name: "Attractions" }).click();
+
+  const photo = page.getByRole("img", { name: "CN Tower" });
+  await expect(photo).toHaveJSProperty("naturalWidth", 1);
+  await expect(photo).toHaveAttribute("src", /_next\/image.+960px-2\.jpg/);
+});
+
+test("shows a placeholder when a photo cannot load at all", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  for (const url of ["https://upload.wikimedia.org/**", "**/_next/image?**"]) {
+    await page.route(url, (route) => route.fulfill({ status: 429 }));
+  }
+  await logIn(page, "correct-password");
+  await page.getByRole("link", { name: "Attractions" }).click();
+
+  await expect(
+    page.locator("div[role=img][aria-label='CN Tower']"),
+  ).toBeVisible();
+  await expect(page.locator("img[alt='CN Tower']")).toHaveCount(0);
+});
+
 test.describe("in Vancouver", () => {
   test.use({ timezoneId: "America/Vancouver" });
 
