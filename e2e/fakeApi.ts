@@ -22,7 +22,7 @@ const attraction = (
   placeId: `place-${id}`,
   latitude,
   longitude,
-  image: `https://upload.wikimedia.org/${id}.jpg`,
+  image: `https://upload.wikimedia.org/wikipedia/commons/a/ab/${id}.jpg`,
   url: "https://example.test",
   countryCode: "1",
   telephone: "4165550100",
@@ -154,6 +154,9 @@ export default async function fakeApi(page: Page) {
 
   await page.route("**/api/**", handle);
   await page.route("**/_next/image?**", (route) =>
+    route.fulfill({ contentType: "image/png", body: pixel }),
+  );
+  await page.route("https://upload.wikimedia.org/**", (route) =>
     route.fulfill({ contentType: "image/png", body: pixel }),
   );
   await page.route("https://maps.googleapis.com/**", (route) =>
