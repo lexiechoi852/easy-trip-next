@@ -9,14 +9,22 @@ export default function ProtectedRoute({
 }: {
   children: React.ReactNode;
 }) {
-  const { user, accessToken } = useAppSelector((state) => state.user);
+  const { user, isRestoring } = useAppSelector((state) => state.user);
   const router = useRouter();
 
   useEffect(() => {
-    if (!user || !accessToken) {
+    if (!user && !isRestoring) {
       router.push("/");
     }
-  }, [user, accessToken, router]);
+  }, [user, isRestoring, router]);
+
+  if (!user) {
+    return (
+      <p role="status" className="p-6 text-center text-gray-700">
+        Loading…
+      </p>
+    );
+  }
 
   return <div>{children}</div>;
 }

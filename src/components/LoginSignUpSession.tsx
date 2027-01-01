@@ -7,14 +7,14 @@ import LoginForm from "./LoginForm";
 import SignUpForm from "./SignUpForm";
 
 export default function LoginSignUpSession() {
-  const { user, accessToken } = useAppSelector((state) => state.user);
+  const { user } = useAppSelector((state) => state.user);
   const router = useRouter();
 
   useEffect(() => {
-    if (user && accessToken) {
+    if (user) {
       router.push("/trips");
     }
-  }, [user, accessToken, router]);
+  }, [user, router]);
 
   const [currentTab, setCurrentTab] = useState<string>("login");
 

@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { API_PORT } from "./e2e/fakeApi";
 
 const PORT = 3100;
 const baseURL = `http://localhost:${PORT}`;
@@ -19,7 +20,8 @@ export default defineConfig({
     timeout: 180_000,
     reuseExistingServer: !process.env.CI,
     env: {
-      NEXT_PUBLIC_API_URL: `${baseURL}/api`,
+      NEXT_PUBLIC_API_URL: `http://localhost:${API_PORT}/api`,
+      WEBSITE_SECRET: "test-secret",
       NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: "test",
       NEXT_PUBLIC_GOOGLE_ANALYTICS: "",
     },

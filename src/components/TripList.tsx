@@ -6,6 +6,7 @@ import { format, isSameDay } from "date-fns";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { sortTripEvents } from "@/store/tripSlice";
 import { CalendarEvent } from "@/types/trip";
+import useGoogleMaps from "@/utils/useGoogleMaps";
 import { getDirection } from "@/store/tripThunk";
 import TripItem from "./TripItem";
 import CarIcon from "./icons/CarIcon";
@@ -21,7 +22,10 @@ export default function TripList() {
     dispatch(sortTripEvents());
   }, [dispatch]);
 
+  const { isLoaded } = useGoogleMaps();
+
   useEffect(() => {
+    if (!isLoaded) return;
     for (let i = 1; i < sortedTripEvents.length; i++) {
       const previousIndex = i - 1;
       const previousEvent = sortedTripEvents[previousIndex];
@@ -33,7 +37,7 @@ export default function TripList() {
       };
       dispatch(getDirection(directionInfo));
     }
-  }, [sortedTripEvents, dispatch]);
+  }, [sortedTripEvents, dispatch, isLoaded]);
 
   const checkSameDay = (sortedTripEvent: CalendarEvent, index: number) => {
     const previousIndex = index === 0 ? index : index - 1;

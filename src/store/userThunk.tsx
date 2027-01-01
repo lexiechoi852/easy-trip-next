@@ -1,9 +1,11 @@
 import { LoginSuccessResponse, User } from "@/types/user";
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import axios, { AxiosError } from "axios";
-import type { RootState } from "./index";
+import { setCurrentTrip } from "./tripSlice";
+import { getAllScheduleItems, getAllTripItems, getAllTrips } from "./tripThunk";
+import type { AppDispatch, RootState } from "./index";
 
-const API_BASE_URL = `${process.env.NEXT_PUBLIC_API_URL}`;
+const API_BASE_URL = "/api";
 
 interface CreateUserAttributes {
   email: string;
@@ -59,16 +61,10 @@ export const login = createAsyncThunk<
 export const logout = createAsyncThunk<
   { message: string },
   void,
-  { rejectValue: string; state: RootState }
+  { rejectValue: string }
 >("user/logout", async (_, thunkAPI) => {
   try {
-    const { accessToken } = thunkAPI.getState().user;
-
-    const res = await axios.post(`${API_BASE_URL}/logout`, null, {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    });
+    const res = await axios.post(`${API_BASE_URL}/logout`, null);
     return res.data;
   } catch (err) {
     if (err instanceof AxiosError) {
@@ -80,4 +76,27 @@ export const logout = createAsyncThunk<
     }
     throw err;
   }
+});
+
+// Remembers the open trip in this tab, so a refresh can bring it back.
+export const OPEN_TRIP_KEY = "openTripId";
+
+export const restoreSession = createAsyncThunk<
+  User,
+  void,
+  { state: RootState; dispatch: AppDispatch }
+>("user/restoreSession", async (_, { dispatch, getState }) => {
+  const { data: user } = await axios.get<User>(`${API_BASE_URL}/user`);
+
+  const tripId = Number(sessionStorage.getItem(OPEN_TRIP_KEY));
+  if (tripId) {
+    await Promise.all([
+      dispatch(getAllTrips(user.id)),
+      dispatch(getAllTripItems(tripId)),
+      dispatch(getAllScheduleItems(tripId)),
+    ]);
+    const trip = getState().trip.trips.find(({ id }) => id === tripId);
+    if (trip) dispatch(setCurrentTrip(trip));
+  }
+  return user;
 });

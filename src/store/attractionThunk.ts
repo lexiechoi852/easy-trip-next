@@ -3,7 +3,7 @@ import { createAsyncThunk } from "@reduxjs/toolkit";
 import { Attraction } from "@/types/attraction";
 import type { RootState } from "./index";
 
-const API_BASE_URL = `${process.env.NEXT_PUBLIC_API_URL}/attractions`;
+const API_BASE_URL = "/api/attractions";
 
 const getAllAttractions = createAsyncThunk<
   Attraction[],
@@ -13,13 +13,7 @@ const getAllAttractions = createAsyncThunk<
   "attraction/getAllAttractions",
   async (_, thunkAPI) => {
     try {
-      const { accessToken } = thunkAPI.getState().user;
-
-      const res = await axios.get(`${API_BASE_URL}`, {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      });
+      const res = await axios.get(`${API_BASE_URL}`);
       if (res.data.data) {
         return res.data.data;
       }
@@ -39,7 +33,7 @@ const getAllAttractions = createAsyncThunk<
     condition: (_, { getState }) => {
       const { user, attraction } = getState();
       return (
-        Boolean(user.accessToken) &&
+        Boolean(user.user) &&
         !attraction.isLoading &&
         attraction.attractions.length === 0
       );

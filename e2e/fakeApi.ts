@@ -1,4 +1,6 @@
-import type { Page, Route } from "@playwright/test";
+import { createServer, type IncomingHttpHeaders } from "node:http";
+import { json } from "node:stream/consumers";
+import type { Page } from "@playwright/test";
 
 interface Item {
   id: number;
@@ -68,13 +70,17 @@ const googleMapsScript = `
   if (callback) window[callback]();
 `;
 
-/** Serves the backend, map script and photos from memory. */
+export const API_PORT = 3101;
+
+/** Serves the backend on its own port, and the map script and photos in the browser. */
 export default async function fakeApi(page: Page) {
   const trips: Record<string, unknown>[] = [];
   let saved: Item[] = [];
   let scheduled: Item[] = [];
   let logouts = 0;
+  let loginHeaders: IncomingHttpHeaders = {};
   let nextId = 100;
+  let isTokenValid = true;
 
   const savedResource = (item: Item) => {
     const place = attractions.find(({ id }) => id === item.attractionId)!;
@@ -93,21 +99,26 @@ export default async function fakeApi(page: Page) {
     attraction: attractions.find(({ id }) => id === item.attractionId),
   });
 
-  const handle = async (route: Route) => {
-    const request = route.request();
-    const path = new URL(request.url()).pathname.replace("/api", "");
-    const call = `${request.method()} ${path}`;
+  const server = createServer(async (request, response) => {
+    const { method, headers } = request;
+    const path = request.url!.replace("/api", "");
+    const call = `${method} ${path}`;
     const id = Number(path.split("/").pop());
-    const reply = (data: unknown, status = 200) =>
-      route.fulfill({ status, json: data });
+    const body = (method === "POST" &&
+      headers["content-type"]?.includes("json") &&
+      (await json(request))) as any;
+    const reply = (data: unknown, status = 200) => {
+      response.writeHead(status, { "Content-Type": "application/json" });
+      response.end(JSON.stringify(data));
+    };
 
     if (call === "POST /login") {
-      const { password } = request.postDataJSON();
-      return password === "correct-password"
+      loginHeaders = headers;
+      return body.password === "correct-password"
         ? reply({ user, accessToken: TOKEN, message: "ok", success: true })
         : reply({ message: "The provided credentials are incorrect." }, 422);
     }
-    if (request.headers().authorization !== `Bearer ${TOKEN}`) {
+    if (!isTokenValid || headers.authorization !== `Bearer ${TOKEN}`) {
       return reply({ message: "Unauthenticated." }, 401);
     }
 
@@ -115,22 +126,23 @@ export default async function fakeApi(page: Page) {
       logouts += 1;
       return reply({ message: "Logged out successfully" });
     }
+    if (call === "GET /user") return reply(user);
     if (call === "GET /attractions") return reply({ data: attractions });
     if (call === `GET /trips/user/${user.id}`) return reply({ data: trips });
     if (call === "POST /trips") {
       nextId += 1;
-      const trip = { ...request.postDataJSON(), id: nextId };
+      const trip = { ...body, id: nextId };
       trips.push(trip);
       return reply({ data: trip }, 201);
     }
 
     if (path.startsWith("/schedule-items")) {
-      if (request.method() === "GET") {
+      if (method === "GET") {
         return reply({ data: saved.map(savedResource) });
       }
-      if (request.method() === "POST") {
+      if (method === "POST") {
         nextId += 1;
-        const item = { ...request.postDataJSON(), id: nextId };
+        const item = { ...body, id: nextId };
         saved.push(item);
         return reply({ data: savedResource(item) }, 201);
       }
@@ -140,12 +152,12 @@ export default async function fakeApi(page: Page) {
     }
 
     if (path.startsWith("/trip-items")) {
-      if (request.method() === "GET") {
+      if (method === "GET") {
         return reply({ data: scheduled.map(scheduledResource) });
       }
-      if (request.method() === "POST") {
+      if (method === "POST") {
         nextId += 1;
-        const item = { ...request.postDataJSON(), id: nextId };
+        const item = { ...body, id: nextId };
         scheduled.push(item);
         return reply({ data: scheduledResource(item) }, 201);
       }
@@ -155,9 +167,15 @@ export default async function fakeApi(page: Page) {
     }
 
     return reply({ message: `Unexpected call: ${call}` }, 500);
-  };
+  });
+  const stop = () =>
+    new Promise((resolve) => {
+      server.close(resolve);
+      server.closeAllConnections();
+    });
+  await new Promise<void>((resolve) => server.listen(API_PORT, resolve));
+  page.once("close", stop);
 
-  await page.route("**/api/**", handle);
   await page.route("**/_next/image?**", (route) =>
     route.fulfill({ contentType: "image/png", body: pixel }),
   );
@@ -174,8 +192,13 @@ export default async function fakeApi(page: Page) {
   );
 
   return {
+    stop,
+    endLogin: () => {
+      isTokenValid = false;
+    },
     trips,
     logouts: () => logouts,
+    loginHeaders: () => loginHeaders,
     scheduledItems: () => scheduled,
     savedItems: () => saved,
   };

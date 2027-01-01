@@ -2,7 +2,6 @@ import {
   UnknownAction,
   combineReducers,
   configureStore,
-  isAnyOf,
 } from "@reduxjs/toolkit";
 import attractionReducer from "./attractionSlice";
 import tripReducer from "./tripSlice";
@@ -17,11 +16,9 @@ const appReducer = combineReducers({
 
 export type RootState = ReturnType<typeof appReducer>;
 
-const hasLoggedOut = isAnyOf(logout.fulfilled, logout.rejected);
-
 // Clears everything, so the next person on this device cannot see the last one's trips.
 const rootReducer = (state: RootState | undefined, action: UnknownAction) =>
-  appReducer(hasLoggedOut(action) ? undefined : state, action);
+  appReducer(logout.fulfilled.match(action) ? undefined : state, action);
 
 export const store = configureStore({
   reducer: rootReducer,
