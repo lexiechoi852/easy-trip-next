@@ -1,10 +1,10 @@
 import { PayloadAction, createSlice } from "@reduxjs/toolkit";
 import { LoginSuccessResponse, User } from "@/types/user";
-import { login, logout, signUp } from "./userThunk";
+import { login, logout, restoreSession, signUp } from "./userThunk";
 
 export interface UserState {
   user: User | null;
-  accessToken: string | null;
+  isRestoring: boolean;
   isLoading: boolean;
   isError: boolean;
   message: string;
@@ -13,7 +13,7 @@ export interface UserState {
 
 const initialState: UserState = {
   user: null,
-  accessToken: null,
+  isRestoring: true,
   isLoading: false,
   isError: false,
   message: "",
@@ -29,8 +29,7 @@ export const userSlice = createSlice({
       .addCase(signUp.pending, (state) => {
         state.isLoading = true;
       })
-      .addCase(signUp.fulfilled, (state, action: PayloadAction<User>) => {
-        state.user = action.payload;
+      .addCase(signUp.fulfilled, (state) => {
         state.isLoading = false;
       })
       .addCase(signUp.rejected, (state, action) => {
@@ -48,7 +47,7 @@ export const userSlice = createSlice({
         login.fulfilled,
         (state, action: PayloadAction<LoginSuccessResponse>) => {
           state.user = action.payload.user;
-          state.accessToken = action.payload.accessToken;
+          state.isRestoring = false;
           state.message = action.payload.message;
           state.isLoading = false;
         },
@@ -63,6 +62,22 @@ export const userSlice = createSlice({
       })
       .addCase(logout.pending, (state) => {
         state.isLoading = true;
+      })
+      .addCase(logout.fulfilled, (state) => {
+        state.isRestoring = false;
+      })
+      .addCase(logout.rejected, (state) => {
+        state.isLoading = false;
+      })
+      .addCase(
+        restoreSession.fulfilled,
+        (state, action: PayloadAction<User>) => {
+          state.user = action.payload;
+          state.isRestoring = false;
+        },
+      )
+      .addCase(restoreSession.rejected, (state) => {
+        state.isRestoring = false;
       });
   },
 });

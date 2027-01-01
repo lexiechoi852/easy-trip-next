@@ -235,13 +235,123 @@ test("logs out and forgets the last person's trips", async ({ page }) => {
 });
 
 test("logs out on this device even when the API fails", async ({ page }) => {
+  const api = await fakeApi(page);
+  await logIn(page, "correct-password");
+  await expect(page).toHaveURL("/trips");
+  await api.stop();
+
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("button", { name: "Log out" })).toHaveCount(0);
+  await page.goto("/trips");
+  await expect(page).toHaveURL("/");
+});
+
+test("says so when logging out is not possible", async ({ page }) => {
   await fakeApi(page);
   await logIn(page, "correct-password");
   await page.route("**/api/logout", (route) => route.abort());
 
   await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page.getByText("You are still logged in")).toBeVisible();
+  await page.unroute("**/api/logout");
+  await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("button", { name: "Log out" })).toHaveCount(0);
+});
+
+test("keeps the login and the open trip after a refresh", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.clock.setFixedTime(new Date("2027-01-04T12:00:00-05:00"));
+  const api = await fakeApi(page);
+  await logIn(page, "correct-password");
+  await chooseDates(page);
+  await page.getByRole("button", { name: "Start planning" }).click();
+  await expect.poll(() => api.trips).toHaveLength(1);
+  await page.getByRole("button", { name: "Add Attraction" }).first().click();
+  await expect(
+    page.getByRole("button", { name: "Remove Attraction", exact: true }),
+  ).toHaveCount(1);
+  await page.getByRole("button", { name: "Add Attraction" }).click();
+  await expect.poll(() => api.savedItems()).toHaveLength(2);
+
+  await page.reload();
+  await expect(page).toHaveURL("/attractions");
+  await page.getByRole("link", { name: "Plan your trip NOW" }).click();
+  await expect(page).toHaveURL("/calendar");
+
+  await page.reload();
+  await dragToCalendar(page, "Royal Ontario Museum", "2027-01-11", "10:00:00");
+  await expect(page.locator(".fc-timegrid-event")).toHaveCount(1);
+  await dragToCalendar(page, "CN Tower", "2027-01-11", "14:00:00");
+  await expect(page.locator(".fc-timegrid-event")).toHaveCount(2);
+  await expect.poll(() => api.savedItems()).toHaveLength(0);
+
+  await page.goto("/itinerary");
+  await expect(page.getByRole("heading", { level: 5 })).toHaveText([
+    "Royal Ontario Museum",
+    "CN Tower",
+  ]);
+  await expect(page.getByText("12 mins")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("keeps the login token away from page code", async ({ page, context }) => {
+  await fakeApi(page);
+  await page.goto("/");
+  const loggedIn = page.waitForResponse("**/api/login");
+  await logIn(page, "correct-password");
+  expect(await (await loggedIn).text()).not.toContain("test-token");
+
+  const [cookie] = await context.cookies();
+  expect(cookie).toMatchObject({
+    name: "__Host-session",
+    httpOnly: true,
+    secure: true,
+    sameSite: "Strict",
+  });
+  const days = (cookie.expires - Date.now() / 1000) / 86_400;
+  expect(days).toBeCloseTo(7, 1);
+});
+
+test("asks for a login again once the API ends it", async ({
+  page,
+  context,
+}) => {
+  const api = await fakeApi(page);
+  await logIn(page, "correct-password");
+  await expect(page).toHaveURL("/trips");
+  api.endLogin();
+
+  await page.reload();
+  await expect(page).toHaveURL("/");
+  expect(await context.cookies()).toEqual([]);
+});
+
+test("tells the API which visitor is logging in", async ({ page, request }) => {
+  const api = await fakeApi(page);
+  const response = await request.post("/api/login", {
+    headers: {
+      "X-Forwarded-For": "203.0.113.1",
+      "X-Visitor-Ip": "198.51.100.7",
+      "X-Website-Secret": "guess",
+    },
+    data: { email: "sam@example.test", password: "correct-password" },
+  });
+
+  expect(api.loginHeaders()).toMatchObject({
+    "x-visitor-ip": "203.0.113.1",
+    "x-website-secret": "test-secret",
+  });
+  expect(JSON.stringify(response.headers())).not.toContain("test-secret");
+});
+
+test("refuses requests from other sites", async ({ request }) => {
+  const response = await request.post("/api/login", {
+    headers: { "Sec-Fetch-Site": "cross-site" },
+    data: { email: "sam@example.test", password: "correct-password" },
+  });
+  expect(response.status()).toBe(403);
 });
 
 test("names every page in the browser tab", async ({ page }) => {

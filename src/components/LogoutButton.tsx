@@ -1,25 +1,38 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { logout } from "@/store/userThunk";
 
 export default function LogoutButton() {
-  const { accessToken, isLoading } = useAppSelector((state) => state.user);
+  const { user, isLoading } = useAppSelector((state) => state.user);
   const dispatch = useAppDispatch();
+  const [hasFailed, setHasFailed] = useState(false);
 
-  if (!accessToken) {
+  if (!user) {
     return null;
   }
 
+  const handleClick = async () => {
+    const result = await dispatch(logout());
+    setHasFailed(logout.rejected.match(result));
+  };
+
   return (
-    <button
-      type="button"
-      disabled={isLoading}
-      onClick={() => dispatch(logout())}
-      className="text-sm font-semibold leading-6 text-gray-900 hover:underline disabled:opacity-50"
-    >
-      Log out
-    </button>
+    <>
+      {hasFailed && (
+        <span role="alert" className="text-sm text-red-600">
+          You are still logged in. Check your connection and try again.
+        </span>
+      )}
+      <button
+        type="button"
+        disabled={isLoading}
+        onClick={handleClick}
+        className="text-sm font-semibold leading-6 text-gray-900 hover:underline disabled:opacity-50"
+      >
+        Log out
+      </button>
+    </>
   );
 }

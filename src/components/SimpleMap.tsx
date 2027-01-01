@@ -1,20 +1,16 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { GoogleMap, Marker, useLoadScript } from "@react-google-maps/api";
+import { GoogleMap, Marker } from "@react-google-maps/api";
 import { useAppSelector } from "@/store/hooks";
+import useGoogleMaps from "@/utils/useGoogleMaps";
 
 export default function SimpleMap() {
   const { scheduleItems } = useAppSelector((state) => state.trip);
 
-  const libraries = useMemo(() => ["places"], []);
-
   const mapCenter = useMemo(() => ({ lat: 43.6532, lng: -79.3832 }), []);
 
-  const { isLoaded } = useLoadScript({
-    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY as string,
-    libraries: libraries as any,
-  });
+  const { isLoaded } = useGoogleMaps();
 
   const mapOptions = useMemo<google.maps.MapOptions>(
     () => ({

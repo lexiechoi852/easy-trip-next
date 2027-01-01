@@ -6,6 +6,7 @@ import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import dayjs from "dayjs";
+import getAllAttractions from "@/store/attractionThunk";
 import {
   addTripItem,
   getAllTripItems,
@@ -27,6 +28,10 @@ export default function Calendar() {
       dispatch(getAllTripItems(currentTrip.id));
     }
   }, [dispatch, currentTrip]);
+
+  useEffect(() => {
+    dispatch(getAllAttractions());
+  }, [dispatch]);
 
   const calendarRef = useRef(null);
 

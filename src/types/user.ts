@@ -7,6 +7,5 @@ export interface User {
 export interface LoginSuccessResponse {
   user: User;
   message: string;
-  accessToken: string;
   success: boolean;
 }
