@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import fakeApi from "./fakeApi";
+import fakeApi, { attractions } from "./fakeApi";
 
 const logIn = async (page: Page, password: string) => {
   await page.goto("/");
@@ -120,6 +120,41 @@ test("shows attraction details", async ({ page }) => {
     "background-color",
     /rgba\(.+, 0\.5\)/,
   );
+});
+
+test("credits Wikipedia and hides missing details of imported places", async ({
+  page,
+}) => {
+  await fakeApi(page);
+  const article = "https://en.wikipedia.org/wiki/Distillery_District";
+  await page.route("**/api/attractions", (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          {
+            ...attractions[0],
+            address: "",
+            url: null,
+            openingHours: [],
+            sourceUrl: article,
+          },
+        ],
+      },
+    }),
+  );
+  await logIn(page, "correct-password");
+  await expect(page.getByPlaceholder("YYYY-MM-DD")).toBeVisible();
+  await page.getByRole("link", { name: "Attractions" }).click();
+  await page.getByRole("button", { name: "Read More" }).click();
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("link", { name: "Wikipedia" })).toHaveAttribute(
+    "href",
+    article,
+  );
+  await expect(dialog).not.toContainText("Address");
+  await expect(dialog).not.toContainText("Website");
+  await expect(dialog).not.toContainText("Opening Hours");
 });
 
 test("sends visitors who are not logged in to the login page", async ({
@@ -552,7 +587,7 @@ test("renames a trip and shows its own name", async ({ page }) => {
 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText("Family visit", { exact: true })).toBeVisible();
-  await expect(page.getByText("11 Jan - 13 Jan")).toBeVisible();
+  await expect(page.getByText("11 Jan - 13 Jan 2027")).toBeVisible();
   expect(api.trips[0]).toMatchObject({
     name: "Family visit",
     startDate: "2027-01-11T05:00:00.000Z",
@@ -584,9 +619,21 @@ test("warns before a shorter trip unschedules places", async ({ page }) => {
   await page.getByRole("button", { name: "Save" }).click();
   await page.getByRole("button", { name: "Move them and save" }).click();
 
-  await expect(page.getByText("11 Jan - 12 Jan")).toBeVisible();
+  await expect(page.getByText("11 Jan - 12 Jan 2027")).toBeVisible();
   expect(api.scheduledItems().map((item) => item.attractionId)).toEqual([1]);
   expect(api.savedItems().map((item) => item.attractionId)).toEqual([2]);
+});
+
+test("shows both years for a trip over New Year", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.addTrip(
+    "New Year visit",
+    "2026-12-30T05:00:00.000Z",
+    "2027-01-02T05:00:00.000Z",
+  );
+  await logIn(page, "correct-password");
+
+  await expect(page.getByText("30 Dec 2026 - 02 Jan 2027")).toBeVisible();
 });
 
 test("refuses a trip that ends before it starts", async ({ page }) => {
@@ -690,7 +737,7 @@ test.describe("in Vancouver", () => {
     const dates = ["2027-01-10T05:00:00.000Z", "2027-01-12T05:00:00.000Z"];
     api.addTrip("Family visit", dates[0], dates[1]);
     await logIn(page, "correct-password");
-    await expect(page.getByText("10 Jan - 12 Jan")).toBeVisible();
+    await expect(page.getByText("10 Jan - 12 Jan 2027")).toBeVisible();
 
     await page.getByRole("button", { name: "Edit Family visit" }).click();
     await expect(page.getByLabel("First day")).toHaveValue("2027-01-10");
