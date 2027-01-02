@@ -4,6 +4,7 @@ import React from "react";
 import { format, parseISO } from "date-fns";
 import Datepicker, { type DateValueType } from "react-tailwindcss-datepicker";
 import { useFormikContext } from "formik";
+import useIsMobile from "@/utils/useIsMobile";
 
 interface FormValues {
   city: string;
@@ -16,6 +17,7 @@ const toDay = (date?: Date | null) => (date ? format(date, "yyyy-MM-dd") : "");
 
 export default function DatePicker() {
   const { values, setValues } = useFormikContext<FormValues>();
+  const isMobile = useIsMobile();
 
   const handleValueChange = (range: DateValueType) => {
     setValues({
@@ -32,6 +34,8 @@ export default function DatePicker() {
         endDate: toDate(values.endDate),
       }}
       onChange={handleValueChange}
+      // Keeps the keyboard from covering the dates.
+      readOnly={isMobile}
     />
   );
 }

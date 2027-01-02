@@ -29,7 +29,7 @@ export default function LogoutButton() {
         type="button"
         disabled={isLoading}
         onClick={handleClick}
-        className="text-sm font-semibold leading-6 text-gray-900 hover:underline disabled:opacity-50"
+        className="py-2 text-sm font-semibold leading-6 text-gray-900 hover:underline disabled:opacity-50"
       >
         Log out
       </button>

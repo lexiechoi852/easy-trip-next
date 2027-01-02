@@ -11,11 +11,11 @@ export const metadata = {
 export default function page() {
   return (
     <ProtectedRoute>
-      <div className="flex">
-        <div className="w-1/2">
+      <div className="flex flex-col md:flex-row">
+        <div className="order-last px-4 md:order-none md:w-1/2 md:px-0">
           <TripList />
         </div>
-        <div className="w-1/2">
+        <div className="md:w-1/2">
           <Map />
         </div>
       </div>

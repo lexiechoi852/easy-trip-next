@@ -44,7 +44,7 @@ export default function CreateTripForm() {
     >
       {(formik) => (
         <form
-          className="mb-4 w-full px-8 pb-8 pt-6"
+          className="mb-4 w-full px-2 pb-4 pt-2 md:px-8 md:pb-8 md:pt-6"
           onSubmit={formik.handleSubmit}
         >
           <div className="mb-4">

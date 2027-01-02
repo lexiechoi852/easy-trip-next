@@ -1,22 +1,19 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
-const useIsMobile = () => {
-  const [isMobile, setIsMobile] = useState(false);
+// Matches the widths below Tailwind's "md".
+const PHONE = "(max-width: 767.98px)";
 
-  useEffect(() => {
-    const handleWindowSizeChange = () => {
-      setIsMobile(window.innerWidth <= 768);
-    };
-
-    window.addEventListener("resize", handleWindowSizeChange);
-    handleWindowSizeChange();
-
-    return () => {
-      window.removeEventListener("resize", handleWindowSizeChange);
-    };
-  });
-
-  return isMobile;
+const subscribe = (onChange: () => void) => {
+  const query = window.matchMedia(PHONE);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
 };
+
+const useIsMobile = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(PHONE).matches,
+    () => false,
+  );
 
 export default useIsMobile;

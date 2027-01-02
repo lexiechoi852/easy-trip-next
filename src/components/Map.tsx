@@ -33,7 +33,7 @@ export default function Map() {
         role="status"
         className="animate-pulse space-y-8 md:flex md:items-center md:space-x-8 md:space-y-0"
       >
-        <div className="flex h-[calc(100vh-112px)] w-full items-center justify-center rounded bg-gray-300 dark:bg-gray-700">
+        <div className="flex h-[40vh] w-full md:h-[calc(100vh-112px)] items-center justify-center rounded bg-gray-300 dark:bg-gray-700">
           <svg
             className="h-10 w-full text-gray-200 dark:text-gray-600"
             aria-hidden="true"
@@ -49,7 +49,7 @@ export default function Map() {
   }
 
   return (
-    <div className="h-[calc(100vh-112px)]">
+    <div className="h-[40vh] md:h-[calc(100vh-112px)]">
       <GoogleMap
         options={mapOptions}
         zoom={12}

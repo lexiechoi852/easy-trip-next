@@ -5,9 +5,16 @@ import Link from "next/link";
 import { Draggable } from "@fullcalendar/interaction";
 import { useAppSelector } from "@/store/hooks";
 import ScheduleItem from "./ScheduleItem";
+import { Place } from "./ScheduleModal";
 import PaperPlaneIcon from "./icons/PaperPlaneIcon";
 
-export default function ScheduleItemContainer() {
+interface ScheduleItemContainerProps {
+  onChoose: (place: Place) => void;
+}
+
+export default function ScheduleItemContainer({
+  onChoose,
+}: ScheduleItemContainerProps) {
   const createDraggleItems = () => {
     const draggableEl: HTMLElement | null =
       document.getElementById("external-events");
@@ -29,7 +36,7 @@ export default function ScheduleItemContainer() {
 
   return (
     <div
-      className="mr-2 min-w-[260px] rounded-lg border shadow-lg"
+      className="shrink-0 rounded-lg md:w-[260px] border shadow-lg"
       id="external-events"
     >
       <div className="text-center text-lg font-semibold text-gray-800">
@@ -37,8 +44,20 @@ export default function ScheduleItemContainer() {
       </div>
       {scheduleItems && scheduleItems.length > 0 ? (
         <div>
+          <p className="px-2 text-center text-sm text-gray-600">
+            <span className="md:hidden">
+              Tap a place to choose its day and time.
+            </span>
+            <span className="hidden md:inline">
+              Drag a place onto the calendar, or click it to choose a time.
+            </span>
+          </p>
           {scheduleItems.map((scheduleItem) => (
-            <ScheduleItem key={scheduleItem.id} attraction={scheduleItem} />
+            <ScheduleItem
+              key={scheduleItem.id}
+              attraction={scheduleItem}
+              onChoose={onChoose}
+            />
           ))}
         </div>
       ) : (

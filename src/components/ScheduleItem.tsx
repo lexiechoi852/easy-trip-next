@@ -2,13 +2,15 @@ import React from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { removeScheduleItem } from "@/store/tripThunk";
 import { ScheduleItem } from "@/types/trip";
+import { Place } from "./ScheduleModal";
 import TrashBinIcon from "./icons/TrashBinIcon";
 
 interface ScheduleItemProps {
   attraction: ScheduleItem;
+  onChoose: (place: Place) => void;
 }
 
-export default function Schedule({ attraction }: ScheduleItemProps) {
+export default function Schedule({ attraction, onChoose }: ScheduleItemProps) {
   const dispatch = useAppDispatch();
 
   const { scheduleItems } = useAppSelector((state) => state.trip);
@@ -29,12 +31,16 @@ export default function Schedule({ attraction }: ScheduleItemProps) {
       data-item-id={attraction.id}
       title={attraction.name}
     >
-      <div className="flex items-center font-semibold text-white">
-        {attraction.name}
-      </div>
       <button
         type="button"
-        className="ml-auto"
+        className="grow text-left font-semibold text-white"
+        onClick={() => onChoose({ id: attraction.id, name: attraction.name })}
+      >
+        {attraction.name}
+      </button>
+      <button
+        type="button"
+        className="ml-2"
         onClick={removeAttraction}
         aria-label="remove attraction"
       >
