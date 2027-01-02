@@ -177,8 +177,10 @@ export default async function fakeApi(page: Page) {
         return reply({ data: scheduledResource(item) }, 201);
       }
       if (method === "PATCH") {
-        const item = { ...scheduled.find((old) => old.id === id)!, ...body };
-        scheduled = scheduled.filter((old) => old.id !== id);
+        const old = [...scheduled, ...saved].find((item) => item.id === id)!;
+        const item = { ...old, ...body };
+        scheduled = scheduled.filter((item) => item !== old);
+        saved = saved.filter((item) => item !== old);
         (item.start ? scheduled : saved).push(item);
         return reply({ data: scheduledResource(item) });
       }
@@ -228,6 +230,11 @@ export default async function fakeApi(page: Page) {
     addScheduled: (tripId: number, attractionId: number, start: string) => {
       nextId += 1;
       scheduled.push({ id: nextId, tripId, attractionId, start, end: start });
+    },
+    addSaved: (tripId: number, attractionId: number) => {
+      nextId += 1;
+      saved.push({ id: nextId, tripId, attractionId });
+      return nextId;
     },
     trips,
     logouts: () => logouts,
