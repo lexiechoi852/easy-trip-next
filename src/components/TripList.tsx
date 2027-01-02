@@ -4,46 +4,41 @@ import React, { useEffect } from "react";
 import Link from "next/link";
 import { format, isSameDay } from "date-fns";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { sortTripEvents } from "@/store/tripSlice";
+import { selectStops } from "@/store/tripSlice";
 import { CalendarEvent } from "@/types/trip";
 import useGoogleMaps from "@/utils/useGoogleMaps";
-import { getDirection } from "@/store/tripThunk";
+import { getAllTripItems, getDirection, routeKey } from "@/store/tripThunk";
 import TripItem from "./TripItem";
 import CarIcon from "./icons/CarIcon";
 
 export default function TripList() {
   const dispatch = useAppDispatch();
 
-  const { sortedTripEvents, tripDirections } = useAppSelector(
+  const { currentTrip, directions, isLoading } = useAppSelector(
     (state) => state.trip,
   );
+  const stops = useAppSelector(selectStops);
 
   useEffect(() => {
-    dispatch(sortTripEvents());
-  }, [dispatch]);
+    if (currentTrip) {
+      dispatch(getAllTripItems(currentTrip.id));
+    }
+  }, [dispatch, currentTrip]);
 
   const { isLoaded } = useGoogleMaps();
 
   useEffect(() => {
     if (!isLoaded) return;
-    for (let i = 1; i < sortedTripEvents.length; i++) {
-      const previousIndex = i - 1;
-      const previousEvent = sortedTripEvents[previousIndex];
-
-      const directionInfo = {
-        origin: `${previousEvent.latitude},${previousEvent.longitude}`,
-        destination: `${sortedTripEvents[i].latitude},${sortedTripEvents[i].longitude}`,
-        mode: google.maps.TravelMode.DRIVING,
-      };
-      dispatch(getDirection(directionInfo));
+    for (let i = 1; i < stops.length; i++) {
+      dispatch(getDirection(routeKey(stops[i - 1], stops[i])));
     }
-  }, [sortedTripEvents, dispatch, isLoaded]);
+  }, [stops, dispatch, isLoaded]);
 
   const checkSameDay = (sortedTripEvent: CalendarEvent, index: number) => {
     const previousIndex = index === 0 ? index : index - 1;
     const sameDay = isSameDay(
       new Date(sortedTripEvent.start),
-      new Date(sortedTripEvents[previousIndex].start),
+      new Date(stops[previousIndex].start),
     );
     return sameDay;
   };
@@ -69,7 +64,10 @@ export default function TripList() {
         <button type="button" className="flex items-center justify-center">
           <CarIcon />
           <div className="mx-2 font-semibold text-gray-500">
-            {tripDirections[index - 1]?.routes[0]?.legs[0]?.duration?.text}
+            {
+              directions[routeKey(stops[index - 1], sortedTripEvent)]?.routes[0]
+                ?.legs[0]?.duration?.text
+            }
           </div>
         </button>
         <div className="absolute">
@@ -79,11 +77,15 @@ export default function TripList() {
     );
   };
 
+  if (isLoading && stops.length === 0) {
+    return <div className="p-4 text-gray-700">Loading your itinerary…</div>;
+  }
+
   return (
     <div className="flex flex-col">
-      {sortedTripEvents.length > 0 ? (
+      {stops.length > 0 ? (
         <>
-          {sortedTripEvents.map((calendarEvent, index) => (
+          {stops.map((calendarEvent, index) => (
             <div className="flex flex-col" key={calendarEvent.id}>
               {renderDate(calendarEvent, index)}
               {renderTravelTime(calendarEvent, index)}

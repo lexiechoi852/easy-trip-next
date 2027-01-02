@@ -12,7 +12,7 @@ export default function TripItem({ calendarEvent, index }: TripItemProps) {
   return (
     <div className="my-4 flex flex-col items-center rounded-lg border border-gray-200 bg-white shadow hover:bg-gray-100 md:flex-row">
       <AttractionImage
-        className="h-96 w-full rounded-lg md:h-auto md:w-48"
+        className="h-96 w-full rounded-lg md:h-auto md:w-48 md:shrink-0"
         src={calendarEvent.image}
         alt={calendarEvent.title}
       />

@@ -37,7 +37,6 @@
     "encoding": "^0.1.13",
     "flowbite-react": "0.10.2",
     "formik": "^2.4.9",
-    "nanoid": "^6.0.2",
     "next": "16.5.3",
     "postcss": "^8.5.35",
     "react": "19.3.1",

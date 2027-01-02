@@ -26,7 +26,7 @@ export const store = configureStore({
     getDefaultMiddleware({
       serializableCheck: {
         ignoredActions: ["trip/getDirection"],
-        ignoredPaths: [/trip.tripDirections/g],
+        ignoredPaths: [/trip.directions/],
         ignoredActionPaths: [/payload.routes/g, /payload.request/g],
       },
     }),

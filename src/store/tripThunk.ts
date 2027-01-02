@@ -1,7 +1,8 @@
-import { ScheduleItem, Trip, TripItem } from "@/types/trip";
+import { CalendarEvent, ScheduleItem, Trip, TripItem } from "@/types/trip";
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import axios, { AxiosError } from "axios";
 import { tripDay } from "@/utils/dateUtils";
+import type { RootState } from "./index";
 
 const API_BASE_URL = "/api";
 
@@ -35,30 +36,28 @@ interface AddScheduleItemAttributes {
   tripId: number;
 }
 
-interface GetDirectionAttributes {
-  origin: string;
-  destination: string;
-  mode: google.maps.TravelMode;
-}
+/** Identifies the route between two stops, so its travel time cannot end up at another one. */
+export const routeKey = (from: CalendarEvent, to: CalendarEvent) =>
+  `${from.latitude},${from.longitude}|${to.latitude},${to.longitude}`;
 
 export const getDirection = createAsyncThunk<
   google.maps.DirectionsResult,
-  GetDirectionAttributes,
-  { rejectValue: string }
->("trip/getDirection", async (params) => {
-  try {
+  string,
+  { state: RootState }
+>(
+  "trip/getDirection",
+  async (key) => {
+    const [origin, destination] = key.split("|");
     const service = new google.maps.DirectionsService();
-    const res = await service.route({
-      origin: params.origin,
-      destination: params.destination,
-      travelMode: params.mode,
+    return service.route({
+      origin,
+      destination,
+      travelMode: google.maps.TravelMode.DRIVING,
     });
-    return res;
-  } catch (err) {
-    console.log(err, "err");
-    throw err;
-  }
-});
+  },
+  // Google charges for every request, so each route is asked for once.
+  { condition: (key, { getState }) => !(key in getState().trip.directions) },
+);
 
 export const createTrip = createAsyncThunk<
   Trip,

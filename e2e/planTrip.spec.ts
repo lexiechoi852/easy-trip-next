@@ -488,6 +488,55 @@ test("undoes calendar changes that cannot be saved, and says so", async ({
   await expect(message).toBeVisible();
 });
 
+test("shows each travel time at its stop, for the open trip only", async ({
+  page,
+}) => {
+  const api = await fakeApi(page);
+  const dates = ["2027-01-11T05:00:00.000Z", "2027-01-13T05:00:00.000Z"];
+  const family = api.addTrip("Family visit", dates[0], dates[1]);
+  api.addScheduled(family, 1, "2027-01-11T19:00:00.000Z");
+  api.addScheduled(family, 1, "2027-01-11T15:00:00.000Z");
+  api.addScheduled(family, 2, "2027-01-11T17:00:00.000Z");
+  const work = api.addTrip("Work visit", dates[0], dates[1]);
+  api.addScheduled(work, 2, "2027-01-12T15:00:00.000Z");
+  api.addScheduled(work, 1, "2027-01-12T17:00:00.000Z");
+  const stops = page.getByRole("heading", { level: 5 });
+  const times = page.getByText(/^\d+ mins$/);
+  await logIn(page, "correct-password");
+
+  await page.getByText("Family visit", { exact: true }).click();
+  await page.getByRole("link", { name: "Itinerary" }).click();
+  await expect(times).toHaveText(["12 mins", "25 mins"]);
+  await expect(stops).toHaveText([
+    "Royal Ontario Museum",
+    "CN Tower",
+    "Royal Ontario Museum",
+  ]);
+
+  await page.getByRole("link", { name: "Easy Trip" }).click();
+  await page.getByText("Work visit", { exact: true }).click();
+  await page.getByRole("link", { name: "Itinerary" }).click();
+  await expect(stops).toHaveText(["CN Tower", "Royal Ontario Museum"]);
+  await expect(times).toHaveText(["25 mins"]);
+});
+
+test("keeps itinerary photos a readable size", async ({ page }) => {
+  const api = await fakeApi(page);
+  const trip = api.addTrip(
+    "Family visit",
+    "2027-01-11T05:00:00.000Z",
+    "2027-01-13T05:00:00.000Z",
+  );
+  api.addScheduled(trip, 2, "2027-01-11T15:00:00.000Z");
+  await logIn(page, "correct-password");
+  await page.getByText("Family visit", { exact: true }).click();
+  await page.getByRole("link", { name: "Itinerary" }).click();
+
+  const photo = page.getByRole("img", { name: "CN Tower" });
+  await expect(photo).toBeVisible();
+  expect((await photo.boundingBox())!.width).toBeGreaterThan(180);
+});
+
 test("renames a trip and shows its own name", async ({ page }) => {
   const api = await fakeApi(page);
   api.addTrip(
