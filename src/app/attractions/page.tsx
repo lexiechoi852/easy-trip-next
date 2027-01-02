@@ -16,11 +16,11 @@ export default async function Page() {
       <div className="flex flex-col">
         <SaveError />
         <SimpleMap />
-        <div className="mx-auto mb-8 mt-4 grid grid-cols-1 gap-2 sm:grid-cols-4">
-          <div className="hidden sm:block">
+        <div className="mx-auto mb-20 mt-4 grid grid-cols-1 gap-2 px-4 md:mb-8 md:grid-cols-4 md:px-0">
+          <div>
             <SelectedContainer />
           </div>
-          <div className="col-span-3">
+          <div className="md:col-span-3">
             <AttractionList />
           </div>
         </div>

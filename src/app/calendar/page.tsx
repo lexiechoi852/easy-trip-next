@@ -1,6 +1,5 @@
 import React from "react";
-import Calendar from "@/components/Calendar";
-import ScheduleItemContainer from "@/components/ScheduleItemContainer";
+import Planner from "@/components/Planner";
 import ProtectedRoute from "@/components/ProtectedRoute";
 
 export const metadata = {
@@ -11,10 +10,7 @@ export const metadata = {
 export default function page() {
   return (
     <ProtectedRoute>
-      <div className="flex">
-        <ScheduleItemContainer />
-        <Calendar />
-      </div>
+      <Planner />
     </ProtectedRoute>
   );
 }

@@ -7,12 +7,14 @@ export default function Header() {
   return (
     <header className="bg-white">
       <nav
-        className="mx-auto flex max-w-screen-2xl items-center p-6"
+        className="mx-auto flex max-w-screen-2xl flex-wrap items-center px-4 py-2 md:p-6"
         aria-label="Global"
       >
         <div className="flex">
           <Link href="/" className="m-1.5 flex justify-center p-1.5">
-            <h1 className="mr-2 text-2xl font-bold text-cyan-700">Easy Trip</h1>
+            <h1 className="mr-2 whitespace-nowrap text-2xl font-bold text-cyan-700">
+              Easy Trip
+            </h1>
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 24 24"
@@ -22,7 +24,7 @@ export default function Header() {
             </svg>
           </Link>
         </div>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-x-4 sm:gap-x-6">
+        <div className="flex w-full flex-wrap items-center justify-between gap-x-2 p-1.5 md:ml-auto md:w-auto md:justify-end md:gap-x-6">
           <HeaderLink name="Attractions" href="/attractions" />
           <HeaderLink name="Calendar" href="/calendar" />
           <HeaderLink name="Itinerary" href="/itinerary" />

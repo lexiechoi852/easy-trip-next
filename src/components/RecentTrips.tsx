@@ -37,12 +37,12 @@ export default function RecentTrips() {
   return (
     <div className="flex flex-col gap-2">
       <h2 className="text-4xl font-medium text-gray-900">Recent Trips</h2>
-      <div className="mx-auto flex flex-wrap justify-start gap-4">
+      <div className="mx-auto flex w-full flex-wrap md:w-auto justify-start gap-4">
         {trips.length > 0 ? (
           trips.map((trip) => (
             <div
               key={trip.id}
-              className="flex max-w-md flex-col gap-2 md:max-w-xs lg:max-w-[250px] xl:max-w-xs"
+              className="flex w-full max-w-md flex-col md:w-auto gap-2 md:max-w-xs lg:max-w-[250px] xl:max-w-xs"
             >
               <button
                 type="button"
@@ -54,7 +54,7 @@ export default function RecentTrips() {
                     src="/toronto.jpeg"
                     width={450}
                     height={450}
-                    className="transition-transform group-hover:scale-110"
+                    className="h-40 w-full object-cover transition-transform md:h-auto group-hover:scale-110"
                     alt="Picture of Toronto"
                   />
                 </div>
@@ -90,8 +90,8 @@ export default function RecentTrips() {
           ))
         ) : (
           <div className="mt-4 leading-relaxed text-gray-900">
-            You haven’t created anything yet. Plan a new trip in the right
-            section.
+            You haven’t created anything yet. Choose your dates to plan a new
+            trip.
           </div>
         )}
       </div>

@@ -12,10 +12,10 @@ This is the website. The API lives in [easy-trip-laravel](https://github.com/lex
 
 - Create an account and plan several trips, then rename, re-date or delete them.
 - Browse attractions with opening hours and photos, and save the ones you like.
-- Drag saved places onto the calendar, move them, or drag them off to unschedule them.
+- Drag saved places onto the calendar, or tap one to choose its day and time.
 - See each day's stops in order, with the route and driving time between them.
 
-Trips are for Toronto only for now, and all times are in Toronto time, wherever you are. The calendar needs a mouse, so it works best on a computer.
+Trips are for Toronto only for now, and all times are in Toronto time, wherever you are.
 
 ## Built with
 

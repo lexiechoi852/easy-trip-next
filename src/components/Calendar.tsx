@@ -7,12 +7,20 @@ import interactionPlugin from "@fullcalendar/interaction";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { getAllTripItems, updateTripItem } from "@/store/tripThunk";
 import { fromCalendarTime, toCalendarTime, tripDay } from "@/utils/dateUtils";
-import SaveError from "./SaveError";
+import useIsMobile from "@/utils/useIsMobile";
+import { Place } from "./ScheduleModal";
 
 const FIRST_VISIT_MS = 2 * 60 * 60 * 1000;
 
-export default function Calendar() {
+interface CalendarProps {
+  /** The day to show. Empty for the first day of the trip. */
+  day: string;
+  onChoose: (place: Place) => void;
+}
+
+export default function Calendar({ day, onChoose }: CalendarProps) {
   const dispatch = useAppDispatch();
+  const isMobile = useIsMobile();
 
   const { calendarEvents, currentTrip } = useAppSelector((state) => state.trip);
 
@@ -34,7 +42,11 @@ export default function Calendar() {
   );
   const now = () => toCalendarTime(new Date().toISOString());
 
-  const calendarRef = useRef(null);
+  const calendarRef = useRef<FullCalendar>(null);
+
+  useEffect(() => {
+    if (day) calendarRef.current?.getApi().gotoDate(day);
+  }, [day]);
 
   const handleEventChange = async (eventInfo: any) => {
     const result = await dispatch(
@@ -60,7 +72,10 @@ export default function Calendar() {
   };
 
   const handleEventClick = (info: any) => {
-    console.log(info, "handleEventClick info");
+    const { id, title, start, end } = calendarEvents.find(
+      (event) => event.id === info.event.id,
+    )!;
+    onChoose({ id: Number(id), name: title, visit: { start, end } });
   };
 
   const isInsideCalendar = (point: { x: number; y: number }, element: any) => {
@@ -77,11 +92,11 @@ export default function Calendar() {
 
   const handleEventDrag = async (eventInfo: any) => {
     if (!calendarRef.current) return;
+    const { jsEvent } = eventInfo;
+    // A touch keeps its position in a list of fingers.
+    const point = jsEvent.changedTouches?.[0] ?? jsEvent;
     if (
-      isInsideCalendar(
-        { x: eventInfo.jsEvent.pageX, y: eventInfo.jsEvent.pageY },
-        calendarRef.current!,
-      )
+      isInsideCalendar({ x: point.pageX, y: point.pageY }, calendarRef.current!)
     )
       return;
     const { event } = eventInfo;
@@ -93,22 +108,26 @@ export default function Calendar() {
   };
 
   return (
-    <div className="h-full w-full rounded-lg border p-2">
-      <SaveError />
+    <div className="h-full w-full min-w-0 rounded-lg border p-2 max-md:[&_.fc-toolbar-title]:text-lg">
       <p className="mb-2 text-sm text-gray-600">Times are in Toronto time.</p>
       <FullCalendar
         plugins={[timeGridPlugin, interactionPlugin]}
+        key={isMobile ? "day" : "week"}
         ref={calendarRef}
         eventDurationEditable
-        initialView="timeGridWeek"
+        initialView={isMobile ? "timeGridDay" : "timeGridWeek"}
+        height={isMobile ? "70vh" : undefined}
         timeZone="UTC"
         now={now}
-        initialDate={currentTrip ? tripDay(currentTrip.startDate) : now()}
+        initialDate={
+          day || (currentTrip ? tripDay(currentTrip.startDate) : now())
+        }
         allDaySlot={false}
         events={events}
         eventDrop={handleEventChange}
         drop={handleExternalEventDrop}
         eventClick={handleEventClick}
+        eventInteractive
         eventResize={handleEventChange}
         eventDragStop={handleEventDrag}
         businessHours={{ daysOfWeek: [0, 1, 2, 3, 4, 5, 6] }}

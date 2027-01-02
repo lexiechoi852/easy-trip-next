@@ -130,7 +130,7 @@ test("sends visitors who are not logged in to the login page", async ({
   await expect(page).toHaveURL("/");
 });
 
-test("shows phones one notice that closes in one tap", async ({ page }) => {
+test("shows phones the same notice as computers", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fakeApi(page);
   await page.goto("/");
@@ -140,7 +140,7 @@ test("shows phones one notice that closes in one tap", async ({ page }) => {
   await expect(notice).toContainText(
     "the first login can take a few extra seconds",
   );
-  await expect(notice).toContainText("we recommend using the desktop version");
+  await expect(notice).not.toContainText("desktop");
   await notice.getByRole("button", { name: "Continue" }).click();
   await expect(notice).toHaveCount(0);
 });
@@ -771,3 +771,192 @@ for (const zone of ["America/Vancouver", "America/St_Johns", "Asia/Tokyo"]) {
     });
   });
 }
+
+const fillSchedule = async (
+  page: Page,
+  day: string,
+  time: string,
+  length: string,
+) => {
+  const form = page.getByRole("dialog");
+  await form.getByLabel("Day").fill(day);
+  await form.getByLabel("Start time").fill(time);
+  await form.getByLabel("How long").selectOption(length);
+  await form.getByRole("button", { name: "Save" }).click();
+};
+
+test("schedules a place without dragging", async ({ page }) => {
+  const { api, item } = await openCalendar(page);
+  const form = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Royal Ontario Museum" }).click();
+
+  api.fail(`PATCH /trip-items/${item}`);
+  await fillSchedule(page, "2027-01-12", "22:30", "1 hour 30 min");
+  await expect(form.getByRole("alert")).toContainText("was not saved");
+  await expect(form.getByLabel("Start time")).toHaveValue("22:30");
+
+  api.fail("");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByText("That change was not saved")).toHaveCount(0);
+  expect(api.scheduledItems()).toMatchObject([
+    {
+      id: item,
+      start: "2027-01-13T03:30:00.000Z",
+      end: "2027-01-13T05:00:00.000Z",
+    },
+  ]);
+});
+
+test("keeps scheduled places inside the trip", async ({ page }) => {
+  const { api } = await openCalendar(page);
+  await page.getByRole("button", { name: "Royal Ontario Museum" }).click();
+  await fillSchedule(page, "2027-01-14", "10:00", "2 hours");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(api.scheduledItems()).toHaveLength(0);
+});
+
+test.describe("on a phone", () => {
+  test.use({
+    viewport: { width: 375, height: 812 },
+    hasTouch: true,
+    isMobile: true,
+  });
+
+  const expectToFit = async (page: Page) => {
+    const width = await page.evaluate(
+      () => document.documentElement.scrollWidth,
+    );
+    expect(width).toBe(375);
+  };
+
+  test("keeps Safari from zooming in, and the keyboard away from the dates", async ({
+    page,
+  }) => {
+    await fakeApi(page);
+    await logIn(page, "correct-password");
+    await expect(page).toHaveURL("/trips");
+    const dates = page.getByPlaceholder("YYYY-MM-DD");
+    await expect(dates).toHaveCSS("font-size", "16px");
+    await expect(dates).toHaveAttribute("readonly");
+    await expect(page.locator("#city")).toHaveCSS("font-size", "16px");
+  });
+
+  test("plans a trip by tapping", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2027-01-04T12:00:00-05:00"));
+    const api = await fakeApi(page);
+    await logIn(page, "correct-password");
+    await expect(page).toHaveURL("/trips");
+    await expectToFit(page);
+    await chooseDates(page);
+    await expectToFit(page);
+    await page.getByRole("button", { name: "Start planning" }).tap();
+
+    await expect(page).toHaveURL("/attractions");
+    await page.getByRole("button", { name: "Add Attraction" }).first().tap();
+    await expect(
+      page.getByRole("button", { name: "Remove Attraction" }),
+    ).toHaveCount(1);
+    await page.getByRole("button", { name: "Add Attraction" }).tap();
+    const plan = page.getByRole("link", { name: "Plan your trip (2)" });
+    await expect(plan).toBeInViewport();
+    await expectToFit(page);
+    await plan.tap();
+
+    await expect(page).toHaveURL("/calendar");
+    const scheduled = page.locator(".fc-timegrid-event");
+    await page.getByRole("button", { name: "Royal Ontario Museum" }).tap();
+    await fillSchedule(page, "2027-01-12", "10:00", "2 hours");
+    await expect(scheduled).toContainText("Royal Ontario Museum");
+    await expect(page.locator("td.fc-timegrid-col[data-date]")).toHaveAttribute(
+      "data-date",
+      "2027-01-12",
+    );
+    await expectToFit(page);
+    await page.getByRole("button", { name: "CN Tower" }).tap();
+    await expect(page.getByLabel("Day")).toHaveValue("2027-01-12");
+    await fillSchedule(page, "2027-01-12", "14:00", "3 hours");
+    await expect(scheduled).toHaveCount(2);
+
+    await scheduled.filter({ hasText: "CN Tower" }).tap();
+    await expect(page.getByLabel("Start time")).toHaveValue("14:00");
+    await expect(page.getByLabel("How long")).toHaveValue("180");
+    await fillSchedule(page, "2027-01-12", "15:00", "1 hour");
+    await expect
+      .poll(() => api.scheduledItems().map(({ start, end }) => [start, end]))
+      .toEqual([
+        ["2027-01-12T15:00:00.000Z", "2027-01-12T17:00:00.000Z"],
+        ["2027-01-12T20:00:00.000Z", "2027-01-12T21:00:00.000Z"],
+      ]);
+
+    await page.getByRole("link", { name: "Itinerary", exact: true }).tap();
+    await expect(page.getByRole("heading", { level: 5 })).toHaveText([
+      "Royal Ontario Museum",
+      "CN Tower",
+    ]);
+    await expect(page.getByText("12 mins")).toBeVisible();
+    const photo = await page.getByAltText("CN Tower").boundingBox();
+    expect(photo!.width).toBeGreaterThan(300);
+    await expectToFit(page);
+
+    await page.getByRole("link", { name: "Calendar" }).tap();
+    await page.getByRole("button", { name: "Next day" }).tap();
+    await scheduled.filter({ hasText: "CN Tower" }).tap();
+    await page.getByRole("button", { name: "Unschedule" }).tap();
+    await expect(page.getByRole("button", { name: "CN Tower" })).toBeVisible();
+    await expect(scheduled).toHaveCount(1);
+    expect(api.savedItems()).toHaveLength(1);
+  });
+
+  test("moves a place with a long press, without losing it", async ({
+    page,
+    context,
+  }) => {
+    await page.clock.setFixedTime(new Date("2027-01-04T12:00:00-05:00"));
+    const api = await fakeApi(page);
+    const trip = api.addTrip(
+      "Family visit",
+      "2027-01-11T05:00:00.000Z",
+      "2027-01-13T05:00:00.000Z",
+    );
+    api.addScheduled(trip, 1, "2027-01-11T15:00:00.000Z");
+    api.scheduledItems()[0].end = "2027-01-11T17:00:00.000Z";
+    await logIn(page, "correct-password");
+    await page.getByText("Family visit", { exact: true }).tap();
+    await expect(page).toHaveURL("/attractions");
+    await page.getByRole("link", { name: "Calendar" }).tap();
+    const scheduled = page.locator(".fc-timegrid-event");
+    await scheduled.scrollIntoViewIfNeeded();
+    const box = (await scheduled.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + 15;
+
+    const changes: unknown[] = [];
+    page.on("request", (request) => {
+      if (request.method() === "PATCH") changes.push(request.postDataJSON());
+    });
+    const touch = await context.newCDPSession(page);
+    const send = (type: "touchStart" | "touchMove" | "touchEnd", at?: number) =>
+      touch.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: at === undefined ? [] : [{ x, y: at }],
+      });
+    await send("touchStart", y);
+    await expect(page.locator(".fc-event-selected")).not.toHaveCount(0);
+    for (let moved = 10; moved <= 50; moved += 10) {
+      await send("touchMove", y + moved);
+    }
+    await send("touchEnd");
+
+    await expect
+      .poll(() => api.scheduledItems().map(({ start }) => start))
+      .toEqual(["2027-01-11T16:00:00.000Z"]);
+    await expect(scheduled).toBeVisible();
+    expect(changes).toEqual([
+      {
+        start: "2027-01-11T16:00:00.000Z",
+        end: "2027-01-11T18:00:00.000Z",
+      },
+    ]);
+  });
+});
