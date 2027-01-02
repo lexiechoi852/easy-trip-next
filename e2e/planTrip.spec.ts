@@ -703,3 +703,71 @@ test.describe("in Vancouver", () => {
     });
   });
 });
+
+for (const zone of ["America/Vancouver", "America/St_Johns", "Asia/Tokyo"]) {
+  test.describe(`planning from ${zone}`, () => {
+    test.use({ timezoneId: zone });
+
+    test("schedules places in Toronto time", async ({ page }) => {
+      const { api, item } = await openCalendar(page);
+      const scheduled = page.locator(".fc-timegrid-event");
+      const saved = page.locator("#external-events .fc-event");
+      await expect(page.getByText("Times are in Toronto time")).toBeVisible();
+      await dragToCalendar(
+        page,
+        "Royal Ontario Museum",
+        "2027-01-11",
+        "10:00:00",
+      );
+      await expect(saved).toHaveCount(0);
+      await expect(scheduled).toContainText("10:00 - 12:00");
+      expect(api.scheduledItems()).toMatchObject([
+        {
+          id: item,
+          start: "2027-01-11T15:00:00.000Z",
+          end: "2027-01-11T17:00:00.000Z",
+        },
+      ]);
+
+      await page.reload();
+      await expect(scheduled).toContainText("10:00 - 12:00");
+      const row = page.locator(
+        'td.fc-timegrid-slot-lane[data-time="10:00:00"]',
+      );
+      const height = (await row.boundingBox())!.height;
+      await dragEvent(page, 0, height * 2);
+      await expect
+        .poll(() => api.scheduledItems()[0].start)
+        .toBe("2027-01-11T16:00:00.000Z");
+      await expect(scheduled).toContainText("11:00 - 1:00");
+    });
+
+    test("uses Toronto days", async ({ page }) => {
+      // Still 11 January in Toronto, but already the 12th further east.
+      await page.clock.setFixedTime(new Date("2027-01-11T23:45:00-05:00"));
+      const api = await fakeApi(page);
+      const trip = api.addTrip(
+        "Family visit",
+        "2027-01-11T05:00:00.000Z",
+        "2027-01-13T05:00:00.000Z",
+      );
+      api.addScheduled(trip, 1, "2027-01-12T04:30:00.000Z");
+      api.addScheduled(trip, 2, "2027-01-12T05:30:00.000Z");
+      await logIn(page, "correct-password");
+      await page.getByText("Family visit", { exact: true }).click();
+
+      await page.getByRole("link", { name: "Itinerary" }).click();
+      await expect(page.getByText(/January \d+th, 2027/)).toHaveText([
+        "Monday, January 11th, 2027",
+        "Tuesday, January 12th, 2027",
+      ]);
+      await expect(page.getByText(/^\d+ mins$/)).toHaveCount(0);
+
+      await page.getByRole("link", { name: "Calendar" }).click();
+      await expect(page.locator("td.fc-day-today")).toHaveAttribute(
+        "data-date",
+        "2027-01-11",
+      );
+    });
+  });
+}

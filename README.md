@@ -15,7 +15,7 @@ This is the website. The API lives in [easy-trip-laravel](https://github.com/lex
 - Drag saved places onto the calendar, move them, or drag them off to unschedule them.
 - See each day's stops in order, with the route and driving time between them.
 
-Trips are for Toronto only for now. The calendar needs a mouse, so it works best on a computer.
+Trips are for Toronto only for now, and all times are in Toronto time, wherever you are. The calendar needs a mouse, so it works best on a computer.
 
 ## Built with
 

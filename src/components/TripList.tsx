@@ -2,12 +2,12 @@
 
 import React, { useEffect } from "react";
 import Link from "next/link";
-import { format, isSameDay } from "date-fns";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { selectStops } from "@/store/tripSlice";
 import { CalendarEvent } from "@/types/trip";
 import useGoogleMaps from "@/utils/useGoogleMaps";
 import { getAllTripItems, getDirection, routeKey } from "@/store/tripThunk";
+import { tripDay } from "@/utils/dateUtils";
 import TripItem from "./TripItem";
 import CarIcon from "./icons/CarIcon";
 
@@ -34,21 +34,15 @@ export default function TripList() {
     }
   }, [stops, dispatch, isLoaded]);
 
-  const checkSameDay = (sortedTripEvent: CalendarEvent, index: number) => {
-    const previousIndex = index === 0 ? index : index - 1;
-    const sameDay = isSameDay(
-      new Date(sortedTripEvent.start),
-      new Date(stops[previousIndex].start),
-    );
-    return sameDay;
-  };
+  const checkSameDay = (stop: CalendarEvent, index: number) =>
+    index === 0 || tripDay(stop.start) === tripDay(stops[index - 1].start);
 
   const renderDate = (sortedTripEvent: CalendarEvent, index: number) => {
     if (!checkSameDay(sortedTripEvent, index) || index === 0) {
       return (
         <div className="flex justify-center">
           <div className="mr-2 rounded-full bg-gray-100 px-4 py-2  text-sm font-medium text-gray-800">
-            {format(new Date(sortedTripEvent.start), "PPPP")}
+            {tripDay(sortedTripEvent.start, "PPPP")}
           </div>
         </div>
       );
