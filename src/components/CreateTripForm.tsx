@@ -31,7 +31,7 @@ export default function CreateTripForm() {
       validationSchema={validationSchema}
       onSubmit={(formData, { setSubmitting }) => {
         const newTrip = {
-          name: `Trip to ${formData.city}`,
+          name: "Trip to Toronto",
           city: formData.city,
           startDate: convertDate(formData.startDate),
           endDate: convertDate(formData.endDate),

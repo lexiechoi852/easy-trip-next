@@ -2,7 +2,8 @@
 
 import React, { useEffect } from "react";
 import { Provider } from "react-redux";
-import { OPEN_TRIP_KEY, restoreSession } from "@/store/userThunk";
+import { OPEN_TRIP_KEY } from "@/store/tripThunk";
+import { restoreSession } from "@/store/userThunk";
 import { store } from "../store/index";
 
 export default function StoreProvider({

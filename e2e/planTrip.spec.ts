@@ -386,6 +386,137 @@ test("refuses to process images from unknown sites", async ({ request }) => {
   expect(response.status()).toBe(400);
 });
 
+test("renames a trip and shows its own name", async ({ page }) => {
+  const api = await fakeApi(page);
+  api.addTrip(
+    "Trip to toronto",
+    "2027-01-11 05:00:00+00",
+    "2027-01-13 05:00:00+00",
+  );
+  await logIn(page, "correct-password");
+
+  await page.getByRole("button", { name: "Edit Trip to Toronto" }).click();
+  await page.getByLabel("Name").fill("Family visit");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Family visit", { exact: true })).toBeVisible();
+  await expect(page.getByText("11 Jan - 13 Jan")).toBeVisible();
+  expect(api.trips[0]).toMatchObject({
+    name: "Family visit",
+    startDate: "2027-01-11T05:00:00.000Z",
+    endDate: "2027-01-13T05:00:00.000Z",
+  });
+});
+
+test("warns before a shorter trip unschedules places", async ({ page }) => {
+  const api = await fakeApi(page);
+  const trip = api.addTrip(
+    "Family visit",
+    "2027-01-11T05:00:00.000Z",
+    "2027-01-13T05:00:00.000Z",
+  );
+  // The first place is late on the new last day in Toronto, which is already the next day in UTC.
+  api.addScheduled(trip, 1, "2027-01-13T04:30:00.000Z");
+  api.addScheduled(trip, 2, "2027-01-13T15:00:00.000Z");
+  await logIn(page, "correct-password");
+
+  await page.getByRole("button", { name: "Edit Family visit" }).click();
+  await page.getByLabel("Last day").fill("2027-01-12");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("listitem")).toHaveText(["CN Tower, 13 Jan"]);
+  expect(api.scheduledItems()).toHaveLength(2);
+  expect(api.trips[0].endDate).toBe("2027-01-13T05:00:00.000Z");
+
+  await page.getByRole("button", { name: "Back" }).click();
+  await expect(page.getByLabel("Last day")).toHaveValue("2027-01-12");
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Move them and save" }).click();
+
+  await expect(page.getByText("11 Jan - 12 Jan")).toBeVisible();
+  expect(api.scheduledItems().map((item) => item.attractionId)).toEqual([1]);
+  expect(api.savedItems().map((item) => item.attractionId)).toEqual([2]);
+});
+
+test("refuses a trip that ends before it starts", async ({ page }) => {
+  const api = await fakeApi(page);
+  const dates = ["2027-01-11T05:00:00.000Z", "2027-01-13T05:00:00.000Z"];
+  api.addTrip("Family visit", dates[0], dates[1]);
+  await logIn(page, "correct-password");
+
+  await page.getByRole("button", { name: "Edit Family visit" }).click();
+  await page.getByLabel("Last day").fill("2027-01-10");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator("input:invalid")).toHaveCount(1);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(api.trips[0]).toMatchObject({
+    startDate: dates[0],
+    endDate: dates[1],
+  });
+});
+
+test("says so when a trip cannot be changed or deleted", async ({ page }) => {
+  const api = await fakeApi(page);
+  const id = api.addTrip(
+    "Family visit",
+    "2027-01-11T05:00:00.000Z",
+    "2027-01-13T05:00:00.000Z",
+  );
+  await logIn(page, "correct-password");
+
+  api.fail(`PATCH /trips/${id}`);
+  await page.getByRole("button", { name: "Edit Family visit" }).click();
+  await page.getByLabel("Name").fill("Work visit");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(
+    page.getByRole("alert").getByText("had a problem"),
+  ).toBeVisible();
+  await expect(page.getByLabel("Name")).toHaveValue("Work visit");
+  api.fail("");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  api.fail(`DELETE /trips/${id}`);
+  await page.getByRole("button", { name: "Delete Work visit" }).click();
+  await page.getByRole("button", { name: "Delete trip" }).click();
+  await expect(
+    page.getByRole("alert").getByText("had a problem"),
+  ).toBeVisible();
+  expect(api.trips).toHaveLength(1);
+});
+
+test("deletes only the chosen trip, after asking", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const api = await fakeApi(page);
+  const dates = ["2027-01-11T05:00:00.000Z", "2027-01-13T05:00:00.000Z"];
+  const id = api.addTrip("Family visit", dates[0], dates[1]);
+  api.addTrip("Work visit", dates[0], dates[1]);
+  api.addScheduled(id, 1, "2027-01-11T15:00:00.000Z");
+  await logIn(page, "correct-password");
+  // Open the trip first, so deleting it must also clear it from the other pages.
+  await page.getByText("Family visit", { exact: true }).click();
+  await expect(page).toHaveURL("/attractions");
+  await page.goto("/trips");
+
+  await page.getByRole("button", { name: "Delete Family visit" }).click();
+  await page.getByRole("button", { name: "Keep trip" }).click();
+  expect(api.trips).toHaveLength(2);
+
+  await page.getByRole("button", { name: "Delete Family visit" }).click();
+  await page.getByRole("button", { name: "Delete trip" }).click();
+  await expect(page.getByText("Family visit", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Work visit", { exact: true })).toBeVisible();
+  expect(api.trips.map(({ name }) => name)).toEqual(["Work visit"]);
+
+  await page.goto("/itinerary");
+  await expect(page.getByText("There is nothing in the trip")).toBeVisible();
+  await page.goto("/attractions");
+  await page.getByRole("button", { name: "Add Attraction" }).first().click();
+  await expect(page).toHaveURL("/trips");
+  expect(errors).toEqual([]);
+});
+
 test.describe("in Vancouver", () => {
   test.use({ timezoneId: "America/Vancouver" });
 
@@ -400,6 +531,24 @@ test.describe("in Vancouver", () => {
     expect(api.trips[0]).toMatchObject({
       startDate: "2027-01-11T05:00:00.000Z",
       endDate: "2027-01-13T05:00:00.000Z",
+    });
+  });
+
+  test("shows and keeps Toronto days when editing", async ({ page }) => {
+    const api = await fakeApi(page);
+    const dates = ["2027-01-10T05:00:00.000Z", "2027-01-12T05:00:00.000Z"];
+    api.addTrip("Family visit", dates[0], dates[1]);
+    await logIn(page, "correct-password");
+    await expect(page.getByText("10 Jan - 12 Jan")).toBeVisible();
+
+    await page.getByRole("button", { name: "Edit Family visit" }).click();
+    await expect(page.getByLabel("First day")).toHaveValue("2027-01-10");
+    await page.getByLabel("Name").fill("Work visit");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Work visit", { exact: true })).toBeVisible();
+    expect(api.trips[0]).toMatchObject({
+      startDate: dates[0],
+      endDate: dates[1],
     });
   });
 });

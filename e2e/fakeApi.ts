@@ -81,6 +81,7 @@ export default async function fakeApi(page: Page) {
   let loginHeaders: IncomingHttpHeaders = {};
   let nextId = 100;
   let isTokenValid = true;
+  let failingCall = "";
 
   const savedResource = (item: Item) => {
     const place = attractions.find(({ id }) => id === item.attractionId)!;
@@ -104,7 +105,7 @@ export default async function fakeApi(page: Page) {
     const path = request.url!.replace("/api", "");
     const call = `${method} ${path}`;
     const id = Number(path.split("/").pop());
-    const body = (method === "POST" &&
+    const body = (["POST", "PATCH"].includes(method!) &&
       headers["content-type"]?.includes("json") &&
       (await json(request))) as any;
     const reply = (data: unknown, status = 200) => {
@@ -122,6 +123,10 @@ export default async function fakeApi(page: Page) {
       return reply({ message: "Unauthenticated." }, 401);
     }
 
+    if (call === failingCall) {
+      return reply({ message: "The server had a problem." }, 500);
+    }
+
     if (call === "POST /logout") {
       logouts += 1;
       return reply({ message: "Logged out successfully" });
@@ -134,6 +139,16 @@ export default async function fakeApi(page: Page) {
       const trip = { ...body, id: nextId };
       trips.push(trip);
       return reply({ data: trip }, 201);
+    }
+
+    if (path === `/trips/${id}`) {
+      const index = trips.findIndex((trip) => trip.id === id);
+      if (method === "DELETE") {
+        scheduled = scheduled.filter(({ tripId }) => tripId !== id);
+        return reply({ data: trips.splice(index, 1)[0] });
+      }
+      trips[index] = { ...trips[index], ...body };
+      return reply({ data: trips[index] });
     }
 
     if (path.startsWith("/schedule-items")) {
@@ -160,6 +175,12 @@ export default async function fakeApi(page: Page) {
         const item = { ...body, id: nextId };
         scheduled.push(item);
         return reply({ data: scheduledResource(item) }, 201);
+      }
+      if (method === "PATCH") {
+        const item = { ...scheduled.find((old) => old.id === id)!, ...body };
+        scheduled = scheduled.filter((old) => old.id !== id);
+        (item.start ? scheduled : saved).push(item);
+        return reply({ data: scheduledResource(item) });
       }
       const removed = scheduled.find((item) => item.id === id)!;
       scheduled = scheduled.filter((item) => item.id !== id);
@@ -195,6 +216,18 @@ export default async function fakeApi(page: Page) {
     stop,
     endLogin: () => {
       isTokenValid = false;
+    },
+    fail: (call: string) => {
+      failingCall = call;
+    },
+    addTrip: (name: string, startDate: string, endDate: string) => {
+      nextId += 1;
+      trips.push({ id: nextId, name, city: "toronto", startDate, endDate });
+      return nextId;
+    },
+    addScheduled: (tripId: number, attractionId: number, start: string) => {
+      nextId += 1;
+      scheduled.push({ id: nextId, tripId, attractionId, start, end: start });
     },
     trips,
     logouts: () => logouts,

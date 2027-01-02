@@ -1,14 +1,16 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { format } from "date-fns";
 import { Trip } from "@/types/trip";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { setCurrentTrip } from "@/store/tripSlice";
 import { getAllTrips } from "@/store/tripThunk";
 import getAllAttractions from "@/store/attractionThunk";
+import { tripDay } from "@/utils/dateUtils";
+import EditTripModal from "./EditTripModal";
+import DeleteTripModal from "./DeleteTripModal";
 
 export default function RecentTrips() {
   const dispatch = useAppDispatch();
@@ -16,6 +18,9 @@ export default function RecentTrips() {
 
   const { user } = useAppSelector((state) => state.user);
   const { trips } = useAppSelector((state) => state.trip);
+
+  const [editing, setEditing] = useState<Trip | null>(null);
+  const [deleting, setDeleting] = useState<Trip | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -35,30 +40,53 @@ export default function RecentTrips() {
       <div className="mx-auto flex flex-wrap justify-start gap-4">
         {trips.length > 0 ? (
           trips.map((trip) => (
-            <button
-              type="button"
-              key={trip.id.toString()}
-              className="group flex max-w-md flex-col gap-2 md:max-w-xs lg:max-w-[250px] xl:max-w-xs"
-              onClick={() => selectTrip(trip)}
+            <div
+              key={trip.id}
+              className="flex max-w-md flex-col gap-2 md:max-w-xs lg:max-w-[250px] xl:max-w-xs"
             >
-              <div className="h-full w-full overflow-hidden rounded-lg">
-                <Image
-                  src="/toronto.jpeg"
-                  width={450}
-                  height={450}
-                  className="transition-transform group-hover:scale-110"
-                  alt="Picture of Toronto"
-                />
-              </div>
-              <div className="flex w-full items-center text-gray-700">
-                <div className="text-lg font-bold">Trip to Toronto</div>
-                <div className="ml-auto flex text-sm">
-                  <div>{format(new Date(trip.startDate), "dd MMM")}</div>
-                  <div className="mx-1">-</div>
-                  <div>{format(new Date(trip.endDate), "dd MMM")}</div>
+              <button
+                type="button"
+                className="group flex flex-col gap-2 text-left"
+                onClick={() => selectTrip(trip)}
+              >
+                <div className="h-full w-full overflow-hidden rounded-lg">
+                  <Image
+                    src="/toronto.jpeg"
+                    width={450}
+                    height={450}
+                    className="transition-transform group-hover:scale-110"
+                    alt="Picture of Toronto"
+                  />
                 </div>
+                <div className="flex w-full items-start gap-2 text-gray-700">
+                  <div className="line-clamp-2 min-w-0 break-words text-lg font-bold">
+                    {trip.name}
+                  </div>
+                  <div className="ml-auto shrink-0 text-sm leading-7">
+                    {tripDay(trip.startDate, "dd MMM")} -{" "}
+                    {tripDay(trip.endDate, "dd MMM")}
+                  </div>
+                </div>
+              </button>
+              <div className="flex gap-2 text-sm font-medium">
+                <button
+                  type="button"
+                  aria-label={`Edit ${trip.name}`}
+                  className="rounded-lg border px-3 py-1.5 text-gray-900 hover:bg-gray-100"
+                  onClick={() => setEditing(trip)}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Delete ${trip.name}`}
+                  className="rounded-lg border px-3 py-1.5 text-red-700 hover:bg-red-50"
+                  onClick={() => setDeleting(trip)}
+                >
+                  Delete
+                </button>
               </div>
-            </button>
+            </div>
           ))
         ) : (
           <div className="mt-4 leading-relaxed text-gray-900">
@@ -67,6 +95,12 @@ export default function RecentTrips() {
           </div>
         )}
       </div>
+      {editing && (
+        <EditTripModal trip={editing} onClose={() => setEditing(null)} />
+      )}
+      {deleting && (
+        <DeleteTripModal trip={deleting} onClose={() => setDeleting(null)} />
+      )}
     </div>
   );
 }
