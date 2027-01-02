@@ -31,7 +31,6 @@ export interface TripItem {
 export interface ScheduleItem {
   id: number;
   attractionId: number;
-  tripId: number;
   name: string;
   latitude: number;
   longitude: number;

@@ -386,6 +386,108 @@ test("refuses to process images from unknown sites", async ({ request }) => {
   expect(response.status()).toBe(400);
 });
 
+const openCalendar = async (page: Page) => {
+  await page.clock.setFixedTime(new Date("2027-01-04T12:00:00-05:00"));
+  const api = await fakeApi(page);
+  const trip = api.addTrip(
+    "Family visit",
+    "2027-01-11T05:00:00.000Z",
+    "2027-01-13T05:00:00.000Z",
+  );
+  const item = api.addSaved(trip, 1);
+  await logIn(page, "correct-password");
+  await page.getByText("Family visit", { exact: true }).click();
+  await expect(page).toHaveURL("/attractions");
+  await page.getByRole("link", { name: "Plan your trip NOW" }).click();
+  await expect(page).toHaveURL("/calendar");
+  return { api, item };
+};
+
+const dragEvent = async (page: Page, x: number, y: number) => {
+  const event = (await page.locator(".fc-timegrid-event").boundingBox())!;
+  const from = { x: event.x + event.width / 2, y: event.y + 15 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + x / 2, from.y + y / 2, { steps: 5 });
+  await page.mouse.move(from.x + x, from.y + y, { steps: 10 });
+  await page.mouse.up();
+};
+
+const dragOffCalendar = async (page: Page) => {
+  const event = (await page.locator(".fc-timegrid-event").boundingBox())!;
+  const list = (await page.locator("#external-events").boundingBox())!;
+  await dragEvent(page, list.x + 60 - event.x - event.width / 2, 20);
+};
+
+test("returns a place to the saved list when dragged off the calendar", async ({
+  page,
+}) => {
+  const { api, item } = await openCalendar(page);
+  const saved = page.locator("#external-events .fc-event");
+  const scheduled = page.locator(".fc-timegrid-event");
+  await dragToCalendar(page, "Royal Ontario Museum", "2027-01-11", "10:00:00");
+  await expect(scheduled).toHaveCount(1);
+  await expect(saved).toHaveCount(0);
+
+  await dragOffCalendar(page);
+  await expect(scheduled).toHaveCount(0);
+  await expect(saved).toHaveText(["Royal Ontario Museum"]);
+  expect(api.savedItems()).toMatchObject([{ id: item, attractionId: 1 }]);
+  expect(api.scheduledItems()).toHaveLength(0);
+
+  await page.reload();
+  await expect(saved).toHaveCount(1);
+  await dragToCalendar(page, "Royal Ontario Museum", "2027-01-12", "14:00:00");
+  await expect(saved).toHaveCount(0);
+  await expect(scheduled).toHaveCount(1);
+  expect(api.scheduledItems()).toMatchObject([
+    { id: item, start: "2027-01-12T19:00:00.000Z" },
+  ]);
+  expect(api.savedItems()).toHaveLength(0);
+});
+
+test("undoes calendar changes that cannot be saved, and says so", async ({
+  page,
+}) => {
+  const { api, item } = await openCalendar(page);
+  const saved = page.locator("#external-events .fc-event");
+  const scheduled = page.locator(".fc-timegrid-event");
+  const message = page.getByText("That change was not saved");
+
+  api.fail(`PATCH /trip-items/${item}`);
+  await dragToCalendar(page, "Royal Ontario Museum", "2027-01-11", "10:00:00");
+  await expect(message).toBeVisible();
+  await expect(saved).toHaveCount(1);
+  await expect(scheduled).toHaveCount(0);
+
+  api.fail("");
+  await dragToCalendar(page, "Royal Ontario Museum", "2027-01-11", "10:00:00");
+  await expect(saved).toHaveCount(0);
+  await expect(scheduled).toHaveCount(1);
+  await expect(message).toHaveCount(0);
+
+  api.fail(`PATCH /trip-items/${item}`);
+  await expect(scheduled).toContainText("10:00 - 12:00");
+  await dragEvent(page, 0, 90);
+  await expect(message).toBeVisible();
+  await expect(scheduled).toContainText("10:00 - 12:00");
+
+  await page.getByRole("button", { name: "Close message" }).click();
+  await expect(message).toHaveCount(0);
+  await dragOffCalendar(page);
+  await expect(message).toBeVisible();
+  await expect(scheduled).toBeVisible();
+  await expect(saved).toHaveCount(0);
+  expect(api.scheduledItems()).toHaveLength(1);
+
+  await page.getByRole("link", { name: "Attractions", exact: true }).click();
+  await expect(page).toHaveURL("/attractions");
+  await expect(message).toHaveCount(0);
+  api.fail("POST /schedule-items");
+  await page.getByRole("button", { name: "Add Attraction" }).first().click();
+  await expect(message).toBeVisible();
+});
+
 test("renames a trip and shows its own name", async ({ page }) => {
   const api = await fakeApi(page);
   api.addTrip(

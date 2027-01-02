@@ -1,8 +1,12 @@
-import { PayloadAction, createSlice } from "@reduxjs/toolkit";
+import {
+  PayloadAction,
+  createSlice,
+  isPending,
+  isRejected,
+} from "@reduxjs/toolkit";
 import { CalendarEvent, ScheduleItem, Trip, TripItem } from "@/types/trip";
 import {
   addScheduleItem,
-  addTripItem,
   createTrip,
   deleteTrip,
   getAllScheduleItems,
@@ -10,7 +14,6 @@ import {
   getAllTrips,
   getDirection,
   removeScheduleItem,
-  removeTripItem,
   updateTrip,
   updateTripItem,
 } from "./tripThunk";
@@ -25,6 +28,7 @@ export interface TripState {
   isLoading: boolean;
   isError: boolean;
   errorMessage: string;
+  saveError: string;
 }
 
 const initialState: TripState = {
@@ -37,7 +41,33 @@ const initialState: TripState = {
   isLoading: false,
   isError: false,
   errorMessage: "",
+  saveError: "",
 };
+
+const toCalendarEvent = ({
+  id,
+  start,
+  end,
+  attraction,
+}: TripItem): CalendarEvent => ({
+  id: id.toString(),
+  title: attraction.name,
+  description: attraction.description,
+  image: attraction.image,
+  start,
+  end,
+  latitude: attraction.latitude,
+  longitude: attraction.longitude,
+  overlap: false,
+});
+
+const toSavedPlace = ({ id, attraction }: TripItem): ScheduleItem => ({
+  id,
+  attractionId: attraction.id,
+  name: attraction.name,
+  latitude: attraction.latitude,
+  longitude: attraction.longitude,
+});
 
 const byStartDate = (a: Trip, b: Trip) =>
   new Date(a.startDate).getTime() - new Date(b.startDate).getTime();
@@ -48,6 +78,9 @@ export const tripSlice = createSlice({
   reducers: {
     setCurrentTrip: (state, action: PayloadAction<Trip>) => {
       state.currentTrip = action.payload;
+    },
+    clearSaveError: (state) => {
+      state.saveError = "";
     },
     sortTripEvents: (state) => {
       state.sortedTripEvents = state.calendarEvents.sort((a, b) => {
@@ -166,54 +199,11 @@ export const tripSlice = createSlice({
       .addCase(
         getAllTripItems.fulfilled,
         (state, action: PayloadAction<TripItem[]>) => {
-          const tripItems = [...action.payload];
-          const calendarEvents = tripItems.map((tripItem) => {
-            return {
-              id: tripItem.id.toString(),
-              title: tripItem.attraction.name,
-              description: tripItem.attraction.description,
-              image: tripItem.attraction.image,
-              start: tripItem.start,
-              end: tripItem.end,
-              latitude: tripItem.attraction.latitude,
-              longitude: tripItem.attraction.longitude,
-              overlap: false,
-            };
-          });
-          state.calendarEvents = calendarEvents;
+          state.calendarEvents = action.payload.map(toCalendarEvent);
           state.isLoading = false;
         },
       )
       .addCase(getAllTripItems.rejected, (state, action) => {
-        state.isLoading = false;
-        state.isError = true;
-
-        if (action.payload) {
-          state.errorMessage = action.payload;
-        }
-      })
-      .addCase(addTripItem.pending, (state) => {
-        state.isLoading = true;
-      })
-      .addCase(
-        addTripItem.fulfilled,
-        (state, action: PayloadAction<TripItem>) => {
-          const newEvent = {
-            id: action.payload.id.toString(),
-            title: action.payload.attraction.name,
-            description: action.payload.attraction.description,
-            image: action.payload.attraction.image,
-            start: action.payload.start,
-            end: action.payload.end,
-            latitude: action.payload.attraction.latitude,
-            longitude: action.payload.attraction.longitude,
-            overlap: false,
-          };
-          state.calendarEvents = [...state.calendarEvents, newEvent];
-          state.isLoading = false;
-        },
-      )
-      .addCase(addTripItem.rejected, (state, action) => {
         state.isLoading = false;
         state.isError = true;
 
@@ -227,48 +217,27 @@ export const tripSlice = createSlice({
       .addCase(
         updateTripItem.fulfilled,
         (state, action: PayloadAction<TripItem>) => {
-          if (!action.payload.start) {
-            state.calendarEvents = state.calendarEvents.filter(
-              (event) => event.id !== action.payload.id.toString(),
-            );
-            state.isLoading = false;
-            return;
-          }
-          const calendarEvents = state.calendarEvents.map((event) => {
-            if (event.id === action.payload.id.toString()) {
-              return {
-                ...event,
-                start: action.payload.start,
-                end: action.payload.end,
-              };
-            }
-            return event;
-          });
-          state.calendarEvents = calendarEvents;
+          const item = action.payload;
+          const isOpen = [...state.calendarEvents, ...state.scheduleItems].some(
+            ({ id }) => Number(id) === item.id,
+          );
           state.isLoading = false;
+          if (!isOpen) return;
+
+          state.calendarEvents = state.calendarEvents.filter(
+            ({ id }) => Number(id) !== item.id,
+          );
+          state.scheduleItems = state.scheduleItems.filter(
+            ({ id }) => id !== item.id,
+          );
+          if (item.start) {
+            state.calendarEvents.push(toCalendarEvent(item));
+          } else {
+            state.scheduleItems.push(toSavedPlace(item));
+          }
         },
       )
       .addCase(updateTripItem.rejected, (state, action) => {
-        state.isLoading = false;
-        state.isError = true;
-
-        if (action.payload) {
-          state.errorMessage = action.payload;
-        }
-      })
-      .addCase(removeTripItem.pending, (state) => {
-        state.isLoading = true;
-      })
-      .addCase(
-        removeTripItem.fulfilled,
-        (state, action: PayloadAction<TripItem>) => {
-          state.calendarEvents = state.calendarEvents.filter(
-            (event) => event.id !== action.payload.id.toString(),
-          );
-          state.isLoading = false;
-        },
-      )
-      .addCase(removeTripItem.rejected, (state, action) => {
         state.isLoading = false;
         state.isError = true;
 
@@ -293,10 +262,23 @@ export const tripSlice = createSlice({
         if (action.payload) {
           state.errorMessage = action.payload;
         }
-      });
+      })
+      .addMatcher(
+        isPending(addScheduleItem, removeScheduleItem, updateTripItem),
+        (state) => {
+          state.saveError = "";
+        },
+      )
+      .addMatcher(
+        isRejected(addScheduleItem, removeScheduleItem, updateTripItem),
+        (state, action) => {
+          state.saveError = String(action.payload ?? "Please try again.");
+        },
+      );
   },
 });
 
-export const { setCurrentTrip, sortTripEvents } = tripSlice.actions;
+export const { setCurrentTrip, clearSaveError, sortTripEvents } =
+  tripSlice.actions;
 
 export default tripSlice.reducer;

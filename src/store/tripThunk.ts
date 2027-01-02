@@ -16,14 +16,6 @@ interface CreateTripAttributes {
   userId: number;
 }
 
-interface AddTripItemAttributes {
-  overlap: boolean;
-  start: string;
-  end: string;
-  attractionId: number;
-  tripId: number;
-}
-
 interface UpdateTripAttributes {
   id: number;
   name: string;
@@ -255,26 +247,6 @@ export const getAllTripItems = createAsyncThunk<
   }
 });
 
-export const addTripItem = createAsyncThunk<
-  TripItem,
-  AddTripItemAttributes,
-  { rejectValue: string }
->("trip/addTripItem", async (data, thunkAPI) => {
-  try {
-    const res = await axios.post(`${API_BASE_URL}/trip-items`, data);
-    return res.data.data;
-  } catch (err) {
-    if (err instanceof AxiosError) {
-      const message =
-        (err.response && err.response.data && err.response.data.message) ||
-        err.message ||
-        err.toString();
-      return thunkAPI.rejectWithValue(message);
-    }
-    throw err;
-  }
-});
-
 export const updateTripItem = createAsyncThunk<
   TripItem,
   UpdateTripItemAttributes,
@@ -285,26 +257,6 @@ export const updateTripItem = createAsyncThunk<
       start,
       end,
     });
-    return res.data.data;
-  } catch (err) {
-    if (err instanceof AxiosError) {
-      const message =
-        (err.response && err.response.data && err.response.data.message) ||
-        err.message ||
-        err.toString();
-      return thunkAPI.rejectWithValue(message);
-    }
-    throw err;
-  }
-});
-
-export const removeTripItem = createAsyncThunk<
-  TripItem,
-  number,
-  { rejectValue: string }
->("trip/removeTripItem", async (tripItemId, thunkAPI) => {
-  try {
-    const res = await axios.delete(`${API_BASE_URL}/trip-items/${tripItemId}`);
     return res.data.data;
   } catch (err) {
     if (err instanceof AxiosError) {

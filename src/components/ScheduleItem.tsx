@@ -26,7 +26,7 @@ export default function Schedule({ attraction }: ScheduleItemProps) {
   return (
     <div
       className="fc-event relative m-2 flex cursor-grab rounded-lg border bg-cyan-700 p-2"
-      id={attraction.attractionId.toString()}
+      data-item-id={attraction.id}
       title={attraction.name}
     >
       <div className="flex items-center font-semibold text-white">

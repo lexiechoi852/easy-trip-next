@@ -6,22 +6,13 @@ import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import dayjs from "dayjs";
-import getAllAttractions from "@/store/attractionThunk";
-import {
-  addTripItem,
-  getAllTripItems,
-  removeScheduleItem,
-  removeTripItem,
-  updateTripItem,
-} from "@/store/tripThunk";
+import { getAllTripItems, updateTripItem } from "@/store/tripThunk";
+import SaveError from "./SaveError";
 
 export default function Calendar() {
   const dispatch = useAppDispatch();
 
-  const { attractions } = useAppSelector((state) => state.attraction);
-  const { scheduleItems, calendarEvents, currentTrip } = useAppSelector(
-    (state) => state.trip,
-  );
+  const { calendarEvents, currentTrip } = useAppSelector((state) => state.trip);
 
   useEffect(() => {
     if (currentTrip) {
@@ -29,43 +20,27 @@ export default function Calendar() {
     }
   }, [dispatch, currentTrip]);
 
-  useEffect(() => {
-    dispatch(getAllAttractions());
-  }, [dispatch]);
-
   const calendarRef = useRef(null);
 
-  const handleEventChange = (eventInfo: any) => {
-    const newEventInfo = {
-      id: eventInfo.oldEvent.id,
-      start: eventInfo.event.start.toISOString(),
-      end: eventInfo.event.end.toISOString(),
-    };
-    dispatch(updateTripItem(newEventInfo));
+  const handleEventChange = async (eventInfo: any) => {
+    const result = await dispatch(
+      updateTripItem({
+        id: Number(eventInfo.event.id),
+        start: eventInfo.event.start.toISOString(),
+        end: eventInfo.event.end.toISOString(),
+      }),
+    );
+    if (updateTripItem.rejected.match(result)) eventInfo.revert();
   };
 
   const handleExternalEventDrop = (dropInfo: any) => {
-    const attraction = attractions.find(
-      (attraction) => attraction.name === dropInfo.draggedEl.title,
-    );
-
-    if (currentTrip && attraction) {
-      const scheduleItem = scheduleItems.find(
-        (scheduleItem) => scheduleItem.attractionId === attraction.id,
-      );
-
-      const newEvent = {
-        overlap: false,
+    dispatch(
+      updateTripItem({
+        id: Number(dropInfo.draggedEl.dataset.itemId),
         start: dropInfo.date.toISOString(),
-        end: dayjs(new Date(dropInfo.date)).add(2, "hour").toISOString(),
-        attractionId: attraction.id,
-        tripId: currentTrip.id,
-      };
-      dispatch(addTripItem(newEvent));
-      if (scheduleItem) {
-        dispatch(removeScheduleItem(scheduleItem.id));
-      }
-    }
+        end: dayjs(dropInfo.date).add(2, "hour").toISOString(),
+      }),
+    );
   };
 
   const handleEventClick = (info: any) => {
@@ -84,7 +59,7 @@ export default function Calendar() {
     );
   };
 
-  const handleEventDrag = (eventInfo: any) => {
+  const handleEventDrag = async (eventInfo: any) => {
     if (!calendarRef.current) return;
     if (
       isInsideCalendar(
@@ -93,13 +68,17 @@ export default function Calendar() {
       )
     )
       return;
-    eventInfo.event.remove();
-    const eventId = eventInfo.event.id;
-    dispatch(removeTripItem(eventId));
+    const { event } = eventInfo;
+    event.setProp("display", "none");
+    const result = await dispatch(
+      updateTripItem({ id: Number(event.id), start: null, end: null }),
+    );
+    if (updateTripItem.rejected.match(result)) event.setProp("display", "auto");
   };
 
   return (
     <div className="h-full w-full rounded-lg border p-2">
+      <SaveError />
       <FullCalendar
         plugins={[timeGridPlugin, interactionPlugin]}
         ref={calendarRef}
