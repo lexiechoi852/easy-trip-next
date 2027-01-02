@@ -346,6 +346,24 @@ test("tells the API which visitor is logging in", async ({ page, request }) => {
   expect(JSON.stringify(response.headers())).not.toContain("test-secret");
 });
 
+test("finds the visitor behind Cloudflare but ignores a faked address", async ({
+  page,
+  request,
+}) => {
+  const api = await fakeApi(page);
+  const visitorFor = async (connected: string, claimed: string) => {
+    await request.post("/api/login", {
+      headers: { "X-Forwarded-For": connected, "CF-Connecting-IP": claimed },
+      data: { email: "sam@example.test", password: "correct-password" },
+    });
+    return api.loginHeaders()["x-visitor-ip"];
+  };
+
+  expect(await visitorFor("172.64.80.1", "203.0.113.1")).toBe("203.0.113.1");
+  expect(await visitorFor("2606:4700::1", "2001:db8::1")).toBe("2001:db8::1");
+  expect(await visitorFor("198.51.100.7", "203.0.113.1")).toBe("198.51.100.7");
+});
+
 test("refuses requests from other sites", async ({ request }) => {
   const response = await request.post("/api/login", {
     headers: { "Sec-Fetch-Site": "cross-site" },
