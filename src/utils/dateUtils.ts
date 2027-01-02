@@ -1,6 +1,6 @@
 import { formatInTimeZone, zonedTimeToUtc } from "date-fns-tz";
 
-// Trips start and end at midnight in Toronto, wherever the visitor is.
+// Trips use Toronto's days and times, wherever the visitor is.
 const TRIP_ZONE = "America/Toronto";
 
 const convertDate = (date: string) => {
@@ -10,5 +10,15 @@ const convertDate = (date: string) => {
 
 export const tripDay = (time: string, pattern = "yyyy-MM-dd") =>
   formatInTimeZone(new Date(time), TRIP_ZONE, pattern);
+
+/**
+ * The calendar cannot show another time zone by itself. It gets Toronto's clock times as if they
+ * were UTC, and hands back dates in the same form.
+ */
+export const toCalendarTime = (time: string) =>
+  tripDay(time, "yyyy-MM-dd'T'HH:mm:ss");
+
+export const fromCalendarTime = (date: Date) =>
+  convertDate(date.toISOString().slice(0, 19));
 
 export default convertDate;

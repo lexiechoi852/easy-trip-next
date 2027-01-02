@@ -1,13 +1,15 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import FullCalendar from "@fullcalendar/react";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import dayjs from "dayjs";
 import { getAllTripItems, updateTripItem } from "@/store/tripThunk";
+import { fromCalendarTime, toCalendarTime, tripDay } from "@/utils/dateUtils";
 import SaveError from "./SaveError";
+
+const FIRST_VISIT_MS = 2 * 60 * 60 * 1000;
 
 export default function Calendar() {
   const dispatch = useAppDispatch();
@@ -20,14 +22,26 @@ export default function Calendar() {
     }
   }, [dispatch, currentTrip]);
 
+  // A new list on every render would make the calendar redraw and undo a drag in progress.
+  const events = useMemo(
+    () =>
+      calendarEvents.map((event) => ({
+        ...event,
+        start: toCalendarTime(event.start),
+        end: toCalendarTime(event.end),
+      })),
+    [calendarEvents],
+  );
+  const now = () => toCalendarTime(new Date().toISOString());
+
   const calendarRef = useRef(null);
 
   const handleEventChange = async (eventInfo: any) => {
     const result = await dispatch(
       updateTripItem({
         id: Number(eventInfo.event.id),
-        start: eventInfo.event.start.toISOString(),
-        end: eventInfo.event.end.toISOString(),
+        start: fromCalendarTime(eventInfo.event.start),
+        end: fromCalendarTime(eventInfo.event.end),
       }),
     );
     if (updateTripItem.rejected.match(result)) eventInfo.revert();
@@ -37,8 +51,10 @@ export default function Calendar() {
     dispatch(
       updateTripItem({
         id: Number(dropInfo.draggedEl.dataset.itemId),
-        start: dropInfo.date.toISOString(),
-        end: dayjs(dropInfo.date).add(2, "hour").toISOString(),
+        start: fromCalendarTime(dropInfo.date),
+        end: fromCalendarTime(
+          new Date(dropInfo.date.getTime() + FIRST_VISIT_MS),
+        ),
       }),
     );
   };
@@ -79,14 +95,17 @@ export default function Calendar() {
   return (
     <div className="h-full w-full rounded-lg border p-2">
       <SaveError />
+      <p className="mb-2 text-sm text-gray-600">Times are in Toronto time.</p>
       <FullCalendar
         plugins={[timeGridPlugin, interactionPlugin]}
         ref={calendarRef}
         eventDurationEditable
         initialView="timeGridWeek"
-        initialDate={currentTrip ? currentTrip.startDate : new Date()}
+        timeZone="UTC"
+        now={now}
+        initialDate={currentTrip ? tripDay(currentTrip.startDate) : now()}
         allDaySlot={false}
-        events={calendarEvents}
+        events={events}
         eventDrop={handleEventChange}
         drop={handleExternalEventDrop}
         eventClick={handleEventClick}
