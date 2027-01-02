@@ -18,7 +18,7 @@ const attraction = (
 ) => ({
   id,
   name,
-  description: `About ${name}`,
+  description: `About ${name}. ${"It has a long story. ".repeat(20)}`,
   postalCode: "M5V3L9",
   address: "1 Test Street",
   placeId: `place-${id}`,
@@ -54,10 +54,12 @@ const googleMapsScript = `
     addListener() { return { remove() {} }; }
   }
   class DirectionsService {
-    route() {
-      return Promise.resolve({
-        routes: [{ legs: [{ duration: { text: "12 mins" } }] }],
-      });
+    // The first answer arrives last, as it can with the real service.
+    async route({ origin }) {
+      const fromMuseum = origin.startsWith("43.6677");
+      if (fromMuseum) await new Promise((done) => setTimeout(done, 300));
+      const text = fromMuseum ? "12 mins" : "25 mins";
+      return { routes: [{ legs: [{ duration: { text } }] }] };
     }
   }
   window.google = { maps: {
@@ -153,7 +155,8 @@ export default async function fakeApi(page: Page) {
 
     if (path.startsWith("/schedule-items")) {
       if (method === "GET") {
-        return reply({ data: saved.map(savedResource) });
+        const items = saved.filter(({ tripId }) => tripId === id);
+        return reply({ data: items.map(savedResource) });
       }
       if (method === "POST") {
         nextId += 1;
@@ -168,7 +171,8 @@ export default async function fakeApi(page: Page) {
 
     if (path.startsWith("/trip-items")) {
       if (method === "GET") {
-        return reply({ data: scheduled.map(scheduledResource) });
+        const items = scheduled.filter(({ tripId }) => tripId === id);
+        return reply({ data: items.map(scheduledResource) });
       }
       if (method === "POST") {
         nextId += 1;

@@ -1,5 +1,6 @@
 import {
   PayloadAction,
+  createSelector,
   createSlice,
   isPending,
   isRejected,
@@ -23,8 +24,8 @@ export interface TripState {
   currentTrip: Trip | null;
   scheduleItems: ScheduleItem[];
   calendarEvents: CalendarEvent[];
-  sortedTripEvents: CalendarEvent[];
-  tripDirections: google.maps.DirectionsResult[];
+  /** By route. Null while Google works it out. */
+  directions: Record<string, google.maps.DirectionsResult | null>;
   isLoading: boolean;
   isError: boolean;
   errorMessage: string;
@@ -36,8 +37,7 @@ const initialState: TripState = {
   currentTrip: null,
   scheduleItems: [],
   calendarEvents: [],
-  sortedTripEvents: [],
-  tripDirections: [],
+  directions: {},
   isLoading: false,
   isError: false,
   errorMessage: "",
@@ -72,20 +72,24 @@ const toSavedPlace = ({ id, attraction }: TripItem): ScheduleItem => ({
 const byStartDate = (a: Trip, b: Trip) =>
   new Date(a.startDate).getTime() - new Date(b.startDate).getTime();
 
+/** Forgets the last trip's places, so they never show under the new trip. */
+const openTrip = (state: TripState, trip: Trip) => {
+  if (state.currentTrip && state.currentTrip.id !== trip.id) {
+    state.calendarEvents = [];
+    state.scheduleItems = [];
+  }
+  state.currentTrip = trip;
+};
+
 export const tripSlice = createSlice({
   name: "trip",
   initialState,
   reducers: {
     setCurrentTrip: (state, action: PayloadAction<Trip>) => {
-      state.currentTrip = action.payload;
+      openTrip(state, action.payload);
     },
     clearSaveError: (state) => {
       state.saveError = "";
-    },
-    sortTripEvents: (state) => {
-      state.sortedTripEvents = state.calendarEvents.sort((a, b) => {
-        return (new Date(a.start) as any) - (new Date(b.start) as any);
-      });
     },
   },
   extraReducers: (builder) => {
@@ -95,7 +99,7 @@ export const tripSlice = createSlice({
       })
       .addCase(createTrip.fulfilled, (state, action: PayloadAction<Trip>) => {
         state.trips = [...state.trips, action.payload];
-        state.currentTrip = action.payload;
+        openTrip(state, action.payload);
         state.isLoading = false;
       })
       .addCase(createTrip.rejected, (state, action) => {
@@ -245,23 +249,14 @@ export const tripSlice = createSlice({
           state.errorMessage = action.payload;
         }
       })
-      .addCase(getDirection.pending, (state) => {
-        state.isLoading = true;
+      .addCase(getDirection.pending, (state, { meta }) => {
+        state.directions[meta.arg] = null;
       })
-      .addCase(
-        getDirection.fulfilled,
-        (state, action: PayloadAction<google.maps.DirectionsResult>) => {
-          state.tripDirections = [...state.tripDirections, action.payload];
-          state.isLoading = false;
-        },
-      )
-      .addCase(getDirection.rejected, (state, action) => {
-        state.isLoading = false;
-        state.isError = true;
-
-        if (action.payload) {
-          state.errorMessage = action.payload;
-        }
+      .addCase(getDirection.fulfilled, (state, { meta, payload }) => {
+        state.directions[meta.arg] = payload;
+      })
+      .addCase(getDirection.rejected, (state, { meta }) => {
+        delete state.directions[meta.arg];
       })
       .addMatcher(
         isPending(addScheduleItem, removeScheduleItem, updateTripItem),
@@ -278,7 +273,14 @@ export const tripSlice = createSlice({
   },
 });
 
-export const { setCurrentTrip, clearSaveError, sortTripEvents } =
-  tripSlice.actions;
+export const { setCurrentTrip, clearSaveError } = tripSlice.actions;
+
+export const selectStops = createSelector(
+  (state: { trip: TripState }) => state.trip.calendarEvents,
+  (events) =>
+    [...events].sort(
+      (a, b) => new Date(a.start).getTime() - new Date(b.start).getTime(),
+    ),
+);
 
 export default tripSlice.reducer;

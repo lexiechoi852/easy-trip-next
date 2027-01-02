@@ -2,13 +2,16 @@
 
 import React, { useMemo } from "react";
 import { GoogleMap, DirectionsRenderer, Marker } from "@react-google-maps/api";
-import { nanoid } from "nanoid";
 import { useAppSelector } from "@/store/hooks";
+import { selectStops } from "@/store/tripSlice";
+import { routeKey } from "@/store/tripThunk";
 import useGoogleMaps from "@/utils/useGoogleMaps";
 
 export default function Map() {
-  const { sortedTripEvents, tripDirections } = useAppSelector(
-    (state) => state.trip,
+  const { directions } = useAppSelector((state) => state.trip);
+  const stops = useAppSelector(selectStops);
+  const routes = Array.from(
+    new Set(stops.slice(1).map((stop, i) => routeKey(stops[i], stop))),
   );
 
   const mapCenter = useMemo(() => ({ lat: 43.6532, lng: -79.3832 }), []);
@@ -54,16 +57,20 @@ export default function Map() {
         mapTypeId={google.maps.MapTypeId.ROADMAP}
         mapContainerStyle={{ height: "100%" }}
       >
-        {tripDirections.length > 0 &&
-          tripDirections.map((direction) => (
-            <DirectionsRenderer
-              key={nanoid()}
-              directions={direction}
-              options={{ suppressMarkers: true }}
-            />
-          ))}
-        {sortedTripEvents.length > 0 &&
-          sortedTripEvents.map((event, index) => (
+        {routes.map((key) => {
+          const route = directions[key];
+          return (
+            route && (
+              <DirectionsRenderer
+                key={key}
+                directions={route}
+                options={{ suppressMarkers: true }}
+              />
+            )
+          );
+        })}
+        {stops.length > 0 &&
+          stops.map((event, index) => (
             <Marker
               key={event.id}
               position={{ lat: event.latitude, lng: event.longitude }}
