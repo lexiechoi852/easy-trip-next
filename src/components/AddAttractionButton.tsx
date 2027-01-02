@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useRouter } from "next/navigation";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { Attraction } from "@/types/attraction";
 import { addScheduleItem, removeScheduleItem } from "@/store/tripThunk";
@@ -13,6 +14,7 @@ export default function AddAttractionButton({
   attraction,
 }: AddAttractionButtonProps) {
   const dispatch = useAppDispatch();
+  const router = useRouter();
   const { currentTrip, scheduleItems } = useAppSelector((state) => state.trip);
 
   const checkSelectedAttraction = () => {
@@ -35,10 +37,12 @@ export default function AddAttractionButton({
       if (scheduleItem) {
         dispatch(removeScheduleItem(scheduleItem.id));
       }
+    } else if (!currentTrip) {
+      router.push("/trips");
     } else {
       const scheduleItem = {
         attractionId: attraction.id,
-        tripId: currentTrip!.id,
+        tripId: currentTrip.id,
       };
       dispatch(addScheduleItem(scheduleItem));
     }

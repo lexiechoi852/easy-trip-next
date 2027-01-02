@@ -2,7 +2,12 @@ import { LoginSuccessResponse, User } from "@/types/user";
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import axios, { AxiosError } from "axios";
 import { setCurrentTrip } from "./tripSlice";
-import { getAllScheduleItems, getAllTripItems, getAllTrips } from "./tripThunk";
+import {
+  OPEN_TRIP_KEY,
+  getAllScheduleItems,
+  getAllTripItems,
+  getAllTrips,
+} from "./tripThunk";
 import type { AppDispatch, RootState } from "./index";
 
 const API_BASE_URL = "/api";
@@ -77,9 +82,6 @@ export const logout = createAsyncThunk<
     throw err;
   }
 });
-
-// Remembers the open trip in this tab, so a refresh can bring it back.
-export const OPEN_TRIP_KEY = "openTripId";
 
 export const restoreSession = createAsyncThunk<
   User,

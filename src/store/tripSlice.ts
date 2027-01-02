@@ -4,12 +4,14 @@ import {
   addScheduleItem,
   addTripItem,
   createTrip,
+  deleteTrip,
   getAllScheduleItems,
   getAllTripItems,
   getAllTrips,
   getDirection,
   removeScheduleItem,
   removeTripItem,
+  updateTrip,
   updateTripItem,
 } from "./tripThunk";
 
@@ -36,6 +38,9 @@ const initialState: TripState = {
   isError: false,
   errorMessage: "",
 };
+
+const byStartDate = (a: Trip, b: Trip) =>
+  new Date(a.startDate).getTime() - new Date(b.startDate).getTime();
 
 export const tripSlice = createSlice({
   name: "trip",
@@ -68,18 +73,26 @@ export const tripSlice = createSlice({
           state.errorMessage = action.payload;
         }
       })
+      .addCase(updateTrip.fulfilled, (state, action) => {
+        const trip = action.payload;
+        state.trips = state.trips
+          .map((old) => (old.id === trip.id ? trip : old))
+          .sort(byStartDate);
+        if (state.currentTrip?.id === trip.id) state.currentTrip = trip;
+      })
+      .addCase(deleteTrip.fulfilled, (state, { meta }) => {
+        const trips = state.trips.filter(({ id }) => id !== meta.arg);
+        return state.currentTrip?.id === meta.arg
+          ? { ...initialState, trips }
+          : { ...state, trips };
+      })
       .addCase(getAllTrips.pending, (state) => {
         state.isLoading = true;
       })
       .addCase(
         getAllTrips.fulfilled,
         (state, action: PayloadAction<Trip[]>) => {
-          state.trips = action.payload;
-          state.trips = state.trips.sort((a, b) => {
-            return (
-              (new Date(a.startDate) as any) - (new Date(b.startDate) as any)
-            );
-          });
+          state.trips = action.payload.sort(byStartDate);
           state.isLoading = false;
         },
       )
@@ -214,6 +227,13 @@ export const tripSlice = createSlice({
       .addCase(
         updateTripItem.fulfilled,
         (state, action: PayloadAction<TripItem>) => {
+          if (!action.payload.start) {
+            state.calendarEvents = state.calendarEvents.filter(
+              (event) => event.id !== action.payload.id.toString(),
+            );
+            state.isLoading = false;
+            return;
+          }
           const calendarEvents = state.calendarEvents.map((event) => {
             if (event.id === action.payload.id.toString()) {
               return {
