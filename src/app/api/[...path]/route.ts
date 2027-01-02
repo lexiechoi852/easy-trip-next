@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
+import visitorAddress from "@/utils/visitorAddress";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
 const PRODUCTION = process.env.NODE_ENV === "production";
@@ -41,8 +42,8 @@ async function forward(
   if (contentType) headers.set("Content-Type", contentType);
   if (token && !isPublic) headers.set("Authorization", `Bearer ${token}`);
 
-  // Lets the API limit wrong passwords per visitor. Vercel sets the address, so visitors cannot fake it.
-  const visitor = request.headers.get("x-forwarded-for");
+  // Lets the API limit wrong passwords per visitor.
+  const visitor = visitorAddress(request.headers);
   if (visitor && process.env.WEBSITE_SECRET) {
     headers.set("X-Visitor-Ip", visitor);
     headers.set("X-Website-Secret", process.env.WEBSITE_SECRET);
