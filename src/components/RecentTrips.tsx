@@ -8,7 +8,7 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import { setCurrentTrip } from "@/store/tripSlice";
 import { getAllTrips } from "@/store/tripThunk";
 import getAllAttractions from "@/store/attractionThunk";
-import { tripDay } from "@/utils/dateUtils";
+import { tripDates } from "@/utils/dateUtils";
 import EditTripModal from "./EditTripModal";
 import DeleteTripModal from "./DeleteTripModal";
 
@@ -58,13 +58,12 @@ export default function RecentTrips() {
                     alt="Picture of Toronto"
                   />
                 </div>
-                <div className="flex w-full items-start gap-2 text-gray-700">
-                  <div className="line-clamp-2 min-w-0 break-words text-lg font-bold">
+                <div className="w-full text-gray-700">
+                  <div className="line-clamp-2 break-words text-lg font-bold">
                     {trip.name}
                   </div>
-                  <div className="ml-auto shrink-0 text-sm leading-7">
-                    {tripDay(trip.startDate, "dd MMM")} -{" "}
-                    {tripDay(trip.endDate, "dd MMM")}
+                  <div className="text-sm leading-7">
+                    {tripDates(trip.startDate, trip.endDate)}
                   </div>
                 </div>
               </button>

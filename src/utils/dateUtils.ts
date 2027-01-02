@@ -11,6 +11,14 @@ const convertDate = (date: string) => {
 export const tripDay = (time: string, pattern = "yyyy-MM-dd") =>
   formatInTimeZone(new Date(time), TRIP_ZONE, pattern);
 
+/** Shows the year once, unless the trip runs into the next one. */
+export const tripDates = (start: string, end: string) => {
+  const sameYear = tripDay(start, "yyyy") === tripDay(end, "yyyy");
+  const first = tripDay(start, sameYear ? "dd MMM" : "dd MMM yyyy");
+
+  return `${first} - ${tripDay(end, "dd MMM yyyy")}`;
+};
+
 /**
  * The calendar cannot show another time zone by itself. It gets Toronto's clock times as if they
  * were UTC, and hands back dates in the same form.
